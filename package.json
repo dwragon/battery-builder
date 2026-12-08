@@ -1,0 +1,5 @@
+{
+  "name": "battery-builder",
+  "private": true,
+  "dependencies": { "clipper-lib": "6.4.2", "earcut": "2.2.4" }
+}

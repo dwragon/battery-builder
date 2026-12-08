@@ -1,0 +1,5 @@
+src = open('index.src.html', encoding='utf-8').read()
+read = lambda p: open(p, encoding='utf-8').read().replace('</script', '<\\/script')
+libs = '/* clipper-lib: Boost Software License; earcut: ISC, Mapbox */\n' + read('node_modules/clipper-lib/clipper.js') + '\n;window.ClipperLib=window.ClipperLib||ClipperLib;\n' + read('node_modules/earcut/dist/earcut.min.js')
+out = src.replace('/*LIBS*/', libs).replace('/*GEOM*/', read('geom.js')).replace('/*APP*/', read('app.js')).replace('/*GL*/', read('gl.js'))
+open('battery_builder.html', 'w', encoding='utf-8').write(out)
