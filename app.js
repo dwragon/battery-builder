@@ -4,7 +4,9 @@ const PRESETS = { '18650': [18.5, 65.2, 3, 15, 47], '21700': [21.2, 70.5, 5, 15,
 const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15, mass: 70, vnom: 3.6, vmax: 4.2, load: 60,
   shape: 'rect', cw: 300, ch: 200, tb: 450, th: 300, ta: 380, pts: '0 0\n420 0\n420 120\n260 260\n0 180', depth: 95, clear: 3,
   pack: 'hex', hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
-  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, strip: 'all', cons: [] };
+  c_profile: 'hailong', c_taper: 1.4, c_tilt: 22, c_tiltAxis: 'x', c_cutFit: 0.3, c_marks: true,
+  c_wall: 2.4, c_floorT: 2.4, c_lidT: 2.4, c_corner: 10, c_fillet: 2.4, c_inflate: 0, c_split: 0.82, c_joint: 'lap', c_lip: 6, c_jClr: 0.2, c_screws: true, c_screwD: 3, c_boss: 8, c_screwStep: 0, c_bedOn: true, c_jLap: 8, c_autoDepth: true, c_explode: false, c_section: false, c_cuts: '', c_ears: '',
+  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, stripT: 0.3, strip: 'all', cons: [] };
 let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
 let view = 'top', tool = 'move', poly = [], keep = null, L = null, group = [], nb = [], ev = null, drawPts = [], mesh = null;
@@ -16,6 +18,29 @@ const gl3d = window.GL3D($('gl'));
 let scene = null, ruler = [], frame = 0;
 const col = (g, l = 55) => g < 0 ? '#59626b' : `hsl(${(g * 137.5) % 360} 65% ${l}%)`;
 const fmt = (x, n = 0) => x.toFixed(n).replace('.', ',');
+
+/* Готовые типоразмеры вырезов: [название, форма, ширина, высота].
+   Размеры типовые, по паспорту разъёма; зазор на посадку добавляет «Зазор в вырезах». */
+const CUT_KINDS = {
+  gland7: ['кабель PG7, Ø12,5', 'round', 12.5],
+  gland9: ['кабель PG9, Ø15,2', 'round', 15.2],
+  gland11: ['кабель PG11, Ø18,6', 'round', 18.6],
+  xt60: ['XT60', 'rect', 16.4, 8.4],
+  xt90: ['XT90', 'rect', 20.4, 10.4],
+  anderson: ['Anderson 50A', 'rect', 36, 12.6],
+  dc5521: ['DC 5,5×2,1', 'round', 8.2],
+  dc4017: ['DC 4,0×1,7', 'round', 6.2],
+  usba: ['USB-A', 'rect', 13.5, 6],
+  usbc: ['USB-C', 'rect', 9.2, 3.6],
+  switch12: ['кнопка Ø12', 'round', 12.2],
+  switch16: ['кнопка Ø16', 'round', 16.2],
+  switch19: ['кнопка Ø19', 'round', 19.2],
+  lock16: ['личинка замка Ø16', 'round', 16.2],
+  lock19: ['личинка замка Ø19', 'round', 19.2],
+  keylock: ['ключ-замок 12×16', 'rect', 12, 16],
+  xlr: ['XLR Ø24', 'round', 24.2],
+  display: ['дисплей 60×25', 'rect', 60, 25],
+};
 
 /* ---------- состояние ---------- */
 function parsePts(t) {
@@ -38,6 +63,7 @@ function outline() {
 }
 function syncInputs() {
   $('sideNote').hidden = s.bmsPos !== 'side';
+  $('bmsOnCells').hidden = !onCells();
   for (const k in s) { const el = $(k); if (!el || k === 'cons' || document.activeElement === el) continue; if (el.type === 'checkbox') el.checked = s[k]; else el.value = s[k]; }
   document.querySelectorAll('[data-show]').forEach(e => e.hidden = e.dataset.show !== s.shape);
   document.querySelectorAll('[data-pack]').forEach(e => e.hidden = (e.dataset.pack === 'holder') !== (s.pack === 'holder'));
@@ -141,7 +167,14 @@ function dims() {
   const u = usedCells(); if (!u.length) return null;
   const bb = Geom.bbox(u), ex = s.pack === 'holder' ? s.hx / 2 : L.m.ro, ey = s.pack === 'holder' ? s.hy / 2 : L.m.ro;
   const lipAdd = s.lip > 0 ? s.lipH : 0;
-  const t = Math.max(s.len + 2 * lipAdd + 2 * 0.8 + (onCells() ? s.bt + 2 : 0), onSide() ? s.bw : 0);
+  // банка + бортики холдера + лента с двух торцов
+  let t = s.len + 2 * lipAdd + 2 * (s.stripT || 0);
+  if (onCells()) {
+    // плата над лентой: изоляция + стойки (если стоек нет, изоляция лежит прямо под платой)
+    const gap = s.bmsStand > 0 ? s.bmsStand : (s.bmsIns || 0);
+    t += gap + s.bt;
+  } else if (onSide()) t = Math.max(t, s.bw + (s.bmsIns || 0));
+  else if (s.bmsPos === 'plane') t = Math.max(t, s.bt);
   return { w: bb.x1 - bb.x0 + 2 * ex, h: bb.y1 - bb.y0 + 2 * ey, t };
 }
 function stripLength() {
@@ -154,10 +187,16 @@ function stats() {
   const need = s.S * s.P, have = L.cells.length, W = [];
   const add = (t, c = '') => W.push(`<div class="w ${c}">${t}</div>`);
   if (L.tooBig) add('Слишком большой корпус для такой мелкой решётки.', 'e');
+  if (caseRes) caseRes.warnings.forEach(w => add('Корпус: ' + w));
   if (have < need) add(`Не помещается: нужно ${need}, мест ${have}. Не хватает ${need - have}.`, 'e');
   else add(`Помещается: ${need} банок, свободных мест ${have - need}.`, 'ok');
   if (s.bmsPos !== 'none' && !bmsInside(s.bmsX, s.bmsY)) add('BMS выходит за контур корпуса: передвиньте или поверните её.', 'e');
-  if (onCells()) add('BMS лежит на торцах банок: под ней нужен сплошной слой изоляции (электрокартон, EVA) поверх ленты.');
+  if (onCells()) {
+    const gap = s.bmsStand > 0 ? s.bmsStand : (s.bmsIns || 0);
+    add(`BMS лежит на торцах банок: под платой изоляционный лист ${fmt(s.bmsIns, 1)} мм, между ним и платой ${fmt(gap, 1)} мм. ` +
+      (s.c_bmsMount ? 'Стойки М3 напечатаются в корпусе.' : 'Стойки в корпусе выключены — плату крепите отдельно.'));
+    if ((s.bmsIns || 0) > gap + 0.01) add(`Изоляция ${fmt(s.bmsIns, 1)} мм толще зазора под платой ${fmt(gap, 1)} мм: плата ляжет на изоляцию с натягом.`, 'e');
+  }
   if (onSide()) {
     add('BMS прижата к боковинам банок: проложите сплошной электрокартон или тонкий текстолит. Ножки на плате могут проткнуть термоусадку, а под ней минус банки.');
     if (s.bw > s.len) add(`Плата шириной ${s.bw} мм выступает за длину банки ${s.len} мм.`);
@@ -171,8 +210,16 @@ function stats() {
     if (ev.broken.length) add(`Группы разорваны (банки не соседние): ${list(ev.broken)}.`, 'e');
     const no = ev.links.map((n, i) => n ? -1 : i).filter(i => i >= 0);
     if (no.length) add(`Нет прямого контакта между группами: ${no.map(i => (i + 1) + '→' + (i + 2)).join(', ')}. Нужна перемычка проводом.`, 'e');
-    const weak = ev.links.map((n, i) => n && n < s.P ? i : -1).filter(i => i >= 0);
-    if (weak.length) add(`Узкое место (контактов меньше ${s.P}), усильте ленту: ${weak.map(i => (i + 1) + '→' + (i + 2)).join(', ')}.`);
+    const weak = ev.links.map((n, i) => n && n < Math.ceil(s.P / 2) ? i : -1).filter(i => i >= 0);
+    if (weak.length) add(`Слабый переход (контактов меньше ${Math.ceil(s.P / 2)}), усильте ленту: ${weak.map(i => (i + 1) + '→' + (i + 2)).join(', ')}.`, 'e');
+    if (!weak.length && !no.length) add(`Серия: каждый переход ${Math.min(...ev.links)}–${Math.max(...ev.links)} контактов из ${s.P} возможных.`, 'ok');
+    {
+      const parMax = Math.floor(need * (s.P - 1) / 2);
+      const note = s.pack === 'hex'
+        ? (s.P >= 4 ? ' «Каждая с каждой» при 4P+ в сотах невозможна геометрически — банки уложены максимально плотно.' : '')
+        : (s.P >= 3 ? ' В сетке «каждая с каждой» при 3P+ невозможна — банки уложены в плотный блок.' : '');
+      add(`Параллельные контакты: ${ev.parEdges} из ${parMax}, минимум ${ev.parMin} из ${s.P - 1} соседей у банки.${note}`);
+    }
     if (ev.maxStep > 1) add(`Между соседними банками до ${fmt((ev.maxStep + 1) * s.vmax)} В. Обязательны изоляционные прокладки под лентой и между рядами.`);
   }
   const ic = s.load / s.P;
@@ -275,7 +322,8 @@ function faces3d() {
   poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; W.push([[p.x, p.y, -D], [q.x, q.y, -D]], [[p.x, p.y, D], [q.x, q.y, D]], [[p.x, p.y, -D], [p.x, p.y, D]]); });
   return { F, W };
 }
-function render3d(w, h, F, W, center, size) {
+/* камера 3D: та же математика, что в шейдере — по ней же считаем клики и метки */
+function cam3d(w, h, center, size) {
   const k = Math.min(w, h) / size * cam.z, ca = Math.cos(rot.a), sa = Math.sin(rot.a), cb = Math.cos(rot.b), sb = Math.sin(rot.b);
   const pr = p => {
     const x = p[0] - center[0], y = p[1] - center[1], z = p[2] - center[2];
@@ -283,6 +331,14 @@ function render3d(w, h, F, W, center, size) {
     const y2 = y1 * cb + z * sb, z2 = -y1 * sb + z * cb;
     return [w / 2 + cam.px + x1 * k, h / 2 + cam.py - y2 * k, z2];
   };
+  const inv = q => {                 // из камеры в мир
+    const y1 = q[1] * cb - q[2] * sb, z1 = q[1] * sb + q[2] * cb;
+    return [center[0] + q[0] * ca + y1 * sa, center[1] - q[0] * sa + y1 * ca, center[2] + z1];
+  };
+  return { k, pr, inv, dir: [sb * sa, sb * ca, -cb] };  // dir — от глаза в сцену
+}
+function render3d(w, h, F, W, center, size) {
+  const C = cam3d(w, h, center, size), pr = C.pr, k = C.k;
   const P = F.map(f => { const q = f.p.map(pr); return { f, q, z: q.reduce((t, v) => t + v[2], 0) / q.length }; }).sort((a, b) => a.z - b.z);
   ctx.lineWidth = .4;
   for (const { f, q } of P) {
@@ -308,12 +364,13 @@ function paint() {
   const r = $('wrap').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-  const solid = view === '3d' || view === 'stl';
+  const solid = view === '3d' || view === 'stl' || view === 'case' || view === 'case';
   $('gl').hidden = !(solid && gl3d);
   const bb = Geom.bbox(poly), size = Math.hypot(bb.x1 - bb.x0, bb.y1 - bb.y0, s.depth) * 1.05;
   if (solid) {
     if (!scene || scene.view !== view) {
-      if (view === '3d') { const { F, W } = faces3d(); scene = { view, F, W, center: [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, 0], size }; }
+      if (view === 'case') scene = caseScene(bb);
+      else if (view === '3d') { const { F, W } = faces3d(); scene = { view, F, W, center: [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, 0], size }; }
       else {
         const cells = holderCells(); if (!cells.length) { if (gl3d) gl3d.setScene([], []); return; }
         const u = Geom.bbox(cells);
@@ -323,6 +380,7 @@ function paint() {
     }
     if (gl3d) gl3d.draw(r.width, r.height, cam, rot, scene.center, scene.size);
     else render3d(r.width, r.height, scene.F, scene.W, scene.center, scene.size);
+    if (view === 'case') overlay3d(r.width, r.height);
   } else {
     tf = fitTransform(r.width, r.height, 30, view === 'bot', cam.z, cam.px, cam.py);
     drawPack(ctx, tf, view);
@@ -346,7 +404,11 @@ function paint() {
       }
     }
   }
-  $('hint').textContent = view === '3d' || view === 'stl' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг.'
+  $('hint').textContent = view === 'case'
+    ? (caseTool === 'view' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг. Клик по метке В…/У… показывает её строку в списке.'
+      : caseTool === 'cut' ? 'Клик по стенке или крышке — вырез из списка. Вращение — Shift+тянуть.'
+      : 'Клик по стенке — ушко крепления. Вращение — Shift+тянуть.')
+    : view === '3d' || view === 'stl' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг.'
     : tool === 'edit' ? 'Тяните стороны или точки. Клик по стороне выбирает её, Shift+клик — вторую (опорную); привязки сохраняются. Двойной клик по стороне добавляет точку, по точке — удаляет.'
     : tool === 'draw' ? 'Кликайте точки (углы 0/45/90° прилипают) или задайте длину и угол сверху. Клик по первой точке замыкает, Esc отменяет.'
     : tool === 'ruler' ? 'Кликните две точки. Прилипает к углам, центрам банок, сторонам и перпендикуляру. Esc сбрасывает.'
@@ -365,7 +427,7 @@ const conName = c => c.t === 'h' ? `Сторона ${c.e + 1}: горизонт�
   : c.t === 'len' ? `Сторона ${c.e + 1}: длина ${c.val} мм` : c.t === 'ang' ? `Сторона ${c.e + 1}: угол ${fmt(c.val, 1)}°`
   : Math.abs(c.val) < .01 ? `${c.e + 1} ∥ ${c.f + 1}` : Math.abs(Math.abs(c.val) - 90) < .01 ? `${c.e + 1} ⟂ ${c.f + 1}` : `${c.e + 1} к ${c.f + 1}: ${fmt(Math.abs(c.val), 1)}°`;
 function dimPanel() {
-  $('dim').hidden = tool !== 'edit' || view === '3d' || view === 'stl';
+  $('dim').hidden = tool !== 'edit' || view === '3d' || view === 'stl' || view === 'case';
   if (sel >= poly.length) sel = -1;
   $('dimBody').hidden = sel < 0;
   $('dimTitle').textContent = sel < 0 ? 'Щёлкните по стороне' : `Сторона ${sel + 1}`;
@@ -472,13 +534,14 @@ function stopPool() { if (pool) pool.forEach(w => w.terminate()); pool = null; }
 async function optimizeParallel(job) {
   pool = makePool();
   let best = { best: job.start, score: -Infinity };
-  // первый проход: независимые попытки, второй: доводка лучшей
-  for (const [pass, t0] of [[0, 12], [1, 5]]) {
+  // первый проход: горячие независимые попытки (ищут плотные параллельные группы),
+  // второй: холодная доводка лучшей (подтягивает серию)
+  for (const [pass, t0, t1, iters] of [[0, 100, .3, 1500000], [1, 5, .2, 600000]]) {
     const start = pass ? best.best : job.start;
-    // не меньше 8 попыток, даже если ядер мало
-    const count = Math.max(8, pool.length), res = [];
+    // первый проход — не меньше 8 независимых попыток, второй — пара доводок лучшей
+    const count = pass ? Math.min(4, Math.max(1, pool.length)) : Math.max(8, pool.length), res = [];
     let next = 0;
-    await Promise.all(pool.map(async w => { while (next < count) { const i = next++; res.push(await ask(w, { ...job, start, seed: 1 + i + pass * 100, iters: 600000, t0, t1: .2 })); } }));
+    await Promise.all(pool.map(async w => { while (next < count) { const i = next++; res.push(await ask(w, { ...job, start, seed: 1 + i + pass * 100, iters, t0, t1 })); } }));
     for (const r of res) if (r.score > best.score) best = r;
   }
   stopPool();
@@ -488,7 +551,7 @@ async function optimizeHere(job, run) {
   let best = job.start, score = -Infinity;
   for (let r = 0; r < 4 && run === busy; r++) {
     const o = Geom.optimizer(job.nb, job.S, job.P, r % 2 ? best : job.start, r + 1, job.cost);
-    for (let c = 0; c < 20; c++) { o.run(30000, 12 * Math.pow(.2 / 12, c / 20), 12 * Math.pow(.2 / 12, (c + 1) / 20)); await new Promise(f => setTimeout(f)); }
+    for (let c = 0; c < 20; c++) { o.run(30000, 100 * Math.pow(.2 / 100, c / 20), 100 * Math.pow(.2 / 100, (c + 1) / 20)); await new Promise(f => setTimeout(f)); }
     if (o.score() > score) { score = o.score(); best = o.best(); }
   }
   return best;
@@ -507,7 +570,9 @@ $('smart').onclick = async () => {
   ev = Geom.evaluate(group, s.S, s.P, nb); mesh = null;
   $('smart').disabled = false; $('smart').textContent = 'Умная расстановка';
   stats(); draw(); persist();
-  say(`Контактов между соседними группами: минимум ${ev.links.length ? Math.min(...ev.links) : 0}, всего ${ev.links.reduce((v, n) => v + n, 0)}. Потоков: ${threads}, ${fmt((performance.now() - t) / 1000, 1)} с.`);
+  const seriesMin = ev.links.length ? Math.min(...ev.links) : 0, seriesSum = ev.links.reduce((v, n) => v + n, 0);
+  const parMax = s.S * s.P * (s.P - 1) / 2;
+  say(`Параллельные контакты: ${ev.parEdges}/${parMax} — в среднем ${fmt(2 * ev.parEdges / (s.S * s.P), 1)} из ${s.P - 1} соседей у банки. Серия: минимум ${seriesMin}, всего ${seriesSum}. Потоков: ${threads}, ${fmt((performance.now() - t) / 1000, 1)} с.`);
 };
 
 /* ---------- рулетка ---------- */
@@ -549,7 +614,23 @@ function toCustom() { if (s.shape !== 'custom') { s.pts = ptsText(poly); s.shape
 cv.addEventListener('pointerdown', e => {
   const [mx, my] = pos(e); cv.setPointerCapture(e.pointerId);
   drag = { mx, my, type: 'pan', shift: e.shiftKey || e.button === 1 };
-  if (view === '3d' || view === 'stl') { drag.type = drag.shift ? 'pan' : 'rot'; return; }
+  if (view === '3d' || view === 'stl' || view === 'case') {
+    if ($('pick').hidden === false) { closePick(); if (!e.shiftKey) { drag = null; return; } }
+    if (view === 'case' && !e.shiftKey && e.button === 0) {
+      if (caseTool === 'view') {
+        const m = hitMark(mx, my);
+        if (m) { selectLine(m.kind, m.line); drag = null; return; }
+      } else {
+        const hit = pick3d(mx, my);
+        drag = null;
+        if (!hit) { say('Мимо корпуса: кликните по самой детали.'); return; }
+        if (caseTool === 'ear') { addEar(hit); return; }
+        pickHit = hit; hoverHit = null; openPick(hit, mx, my);
+        return;
+      }
+    }
+    drag.type = drag.shift ? 'pan' : 'rot'; return;
+  }
   const x = tf.ix(mx), y = tf.iy(my);
   if (tool === 'edit') {
     const i = poly.findIndex(p => Math.hypot(tf.X(p.x) - mx, tf.Y(p.y) - my) < 11);
@@ -583,7 +664,21 @@ cv.addEventListener('pointerdown', e => {
   }
 });
 cv.addEventListener('pointermove', e => {
-  if (!drag) { if (tool === 'ruler' && tf && view !== '3d' && view !== 'stl') { hover = measureSnap(...pos(e)); draw(); } if (tool === 'draw' && tf) { const [hx, hy] = pos(e); hover = snapped(tf.ix(hx), tf.iy(hy)); draw(); } return; }
+  if (!drag) {
+    if (view === 'case' && caseTool !== 'view' && caseRes && $('pick').hidden) {
+      const [mx, my] = pos(e);
+      if (Math.hypot(mx - hoverAt.x, my - hoverAt.y) > 3) {
+        hoverAt = { x: mx, y: my };
+        const hit = pick3d(mx, my);
+        const key = hit ? `${hit.face}|${hit.edge || 0}|${Math.round(hit.u || 0)}|${Math.round(hit.v || 0)}` : '';
+        if (key !== hoverKey) { hoverKey = key; hoverHit = hit; draw(); }
+      }
+      return;
+    }
+    if (tool === 'ruler' && tf && view !== '3d' && view !== 'stl' && view !== 'case') { hover = measureSnap(...pos(e)); draw(); }
+    if (tool === 'draw' && tf) { const [hx, hy] = pos(e); hover = snapped(tf.ix(hx), tf.iy(hy)); draw(); }
+    return;
+  }
   const [mx, my] = pos(e), dx = mx - drag.mx, dy = my - drag.my;
   if (drag.type === 'rot') { rot.a += dx * .01; rot.b = Math.max(-Math.PI, Math.min(Math.PI, rot.b + dy * .01)); }
   if (drag.type === 'pan') { cam.px += dx; cam.py += dy; }
@@ -620,7 +715,7 @@ cv.addEventListener('pointerup', () => {
   drag = null;
 });
 cv.addEventListener('dblclick', e => {
-  if (tool !== 'edit' || view === '3d' || view === 'stl') return;
+  if (tool !== 'edit' || view === '3d' || view === 'stl' || view === 'case') return;
   const [mx, my] = pos(e), i = poly.findIndex(p => Math.hypot(tf.X(p.x) - mx, tf.Y(p.y) - my) < 11);
   if (i >= 0) { if (poly.length > 3) removePoint(i); return; }
   const j = edgeAt(mx, my);
@@ -648,7 +743,11 @@ function setTool(t) {
 function setView(v) {
   view = v; cam = { z: 1, px: 0, py: 0 };
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  $('tools').hidden = v === '3d' || v === 'stl';
+  $('tools').hidden = v === '3d' || v === 'stl' || v === 'case';
+  $('packTools').hidden = v === '3d' || v === 'stl' || v === 'case';
+  $('caseTools').hidden = v !== 'case';
+  if (v !== 'case') closePick(); else setCaseTool('view');
+  if (v === 'case' && !caseRes) buildCase();
   dimPanel();
   draw();
 }
@@ -668,10 +767,287 @@ for (const k in s) {
     if (['shape', 'cw', 'ch', 'tb', 'th', 'ta'].includes(k)) s.bmsX = null;
     if (['shape', 'pts'].includes(k)) { s.cons = []; sel = -1; }
     if (k === 'bmsPos') { s.bmsX = null; s.bang = 0; }
+    if (k === 'c_profile') { Object.assign(s, PROFILES[s.c_profile] || {}); syncInputs(); }
+    if (k.startsWith('c_')) {
+      if (k === 'c_explode' || k === 'c_section') scene = null;
+      if (k === 'c_cuts' || k === 'c_ears') renderCuts();
+      else if (caseRes && view === 'case') say('Параметры изменились — нажмите «Построить корпус».');
+      persist(); draw(); return;
+    }
     if (k === 'strip') { stats(); draw(); persist(); return; }
     later();
   });
 }
+
+/* ---------- корпус ---------- */
+let MF = null, MFp = null, caseRes = null, caseBusy = false, caseTool = 'view', pickHit = null, hoverHit = null, hoverKey = '', hoverAt = { x: -99, y: -99 };
+function mfInit() {
+  if (MF) return Promise.resolve(MF);
+  return MFp || (MFp = (async () => {
+    (0, eval)($('s-mani').textContent);
+    const bin = Uint8Array.from(atob($('s-wasm').textContent.trim()), c => c.charCodeAt(0));
+    const m = await window.ManifoldModule({ wasmBinary: bin }); m.setup(); MF = m; return m;
+  })());
+}
+const nums = l => l.trim().replace(/,/g, '.').split(/[\s;]+/);
+/* готовый разъём по имени: XT60, xt90, usbc… */
+function cutKind(tok) {
+  const k = CUT_KINDS[String(tok || '').toLowerCase()];
+  return k ? { shape: k[1], w: k[2], h: k[3] || k[2] } : null;
+}
+function parseCuts(t) {
+  const out = [];
+  t.split('\n').forEach((l, line) => {
+    const a = nums(l); if (!a[0]) return;
+    const n = i => (a[i] === undefined || a[i] === '' || a[i] === '-' || !Number.isFinite(+a[i])) ? null : +a[i];
+    if (a[0] === 'side') {
+      const k = cutKind(a[4]);
+      out.push({ line, face: 'side', edge: n(1), u: n(2), v: n(3), kind: k ? a[4].toLowerCase() : null,
+        shape: k ? k.shape : (a[4] === 'round' ? 'round' : 'rect'), w: k ? k.w : (n(5) || 10), h: k ? k.h : (n(6) || n(5) || 10) });
+    } else if (a[0] === 'top' || a[0] === 'bottom') {
+      const k = cutKind(a[3]);
+      out.push({ line, face: a[0], x: n(1) || 0, y: n(2) || 0, kind: k ? a[3].toLowerCase() : null,
+        shape: k ? k.shape : (a[3] === 'round' ? 'round' : 'rect'), w: k ? k.w : (n(4) || 10), h: k ? k.h : (n(5) || n(4) || 10) });
+    }
+  });
+  return out;
+}
+function parseEars(t) {
+  const out = [];
+  t.split('\n').forEach((l, line) => {
+    const a = nums(l);
+    if (a[0] && Number.isFinite(+a[0])) out.push({ line, edge: +a[0], u: a[1] !== undefined && Number.isFinite(+a[1]) ? +a[1] : null });
+  });
+  return out;
+}
+function caseBms() {
+  if (!onCells() || !s.c_bmsMount || s.bmsX == null) return null;
+  return { on: true, face: s.bmsPos === 'bottom' ? 'bottom' : 'top', cx: s.bmsX + s.bl / 2, cy: s.bmsY + s.bw / 2,
+    w: s.bl, h: s.bw, ang: s.bang, stand: s.bmsStand, screwD: s.c_screwD };
+}
+async function buildCase() {
+  if (caseBusy || !L) return;
+  // раскладка могла ждать пересчёта по таймеру: строим по свежей
+  if (timer) { clearTimeout(timer); timer = 0; recompute(); }
+  caseBusy = true; say('Строю корпус…');
+  try {
+    const M = await mfInit();
+    await new Promise(r => setTimeout(r, 20));
+    const dd = dims(), depth = s.c_autoDepth && dd ? Math.max(s.depth, Math.ceil(dd.t + 1)) : s.depth;
+    const cells = usedCells().map(c => ({ x: c.x, y: c.y, r: s.d / 2 }));
+    const t0 = performance.now();
+    caseRes = window.Enclosure.build(M, {
+      poly: outline(), depth, wall: s.c_wall, floorT: s.c_floorT, lidT: s.c_lidT, corner: s.c_corner, fillet: s.c_fillet, inflate: s.c_inflate,
+      split: s.c_split, joint: s.c_joint, lip: s.c_lip, jClr: s.c_jClr, screws: s.c_screws, screwD: s.c_screwD, boss: s.c_boss, screwStep: s.c_screwStep, jLap: s.c_jLap,
+      bed: { on: s.c_bedOn, x: s.bx, y: s.by }, cuts: parseCuts(s.c_cuts), ears: parseEars(s.c_ears), cells,
+      taper: s.c_taper, tilt: s.c_tilt, tiltAxis: s.c_tiltAxis, cutFit: s.c_cutFit, bms: caseBms(),
+    });
+    if (depth > s.depth) caseRes.warnings.unshift(`Глубина корпуса автоматически увеличена с ${s.depth} до ${depth} мм: банки, бортики и BMS не помещались.`);
+    else if (dd && depth < dd.t) caseRes.warnings.unshift(`Глубина ${depth} мм меньше нужной ${Math.ceil(dd.t)} мм (банка + бортики + BMS): BMS торчит из корпуса.`);
+    caseRes.depth = depth;
+    caseRes.ms = Math.round(performance.now() - t0);
+    say(`Корпус готов за ${caseRes.ms} мс. Частей для печати: ${caseRes.print.length}. Вырезов: ${parseCuts(s.c_cuts).length}, ушек: ${parseEars(s.c_ears).length}.`);
+  } catch (e) { caseRes = null; say('Ошибка построения корпуса: ' + (e.message || e)); }
+  caseBusy = false; scene = null; hoverHit = null; stats(); draw();
+}
+function caseScene(bb) {
+  if (!caseRes) return { view: 'case', F: [], W: [], center: [0, 0, 0], size: 100 };
+  const { F: pf } = faces3d(), H = caseRes.info.H, off = caseRes.info.tb + (caseRes.depth || s.depth) / 2, F = [], housing = [];
+  for (const f of pf) F.push({ ...f, p: f.p.map(q => [q[0], q[1], q[2] + off]) });
+  const cy = (bb.y0 + bb.y1) / 2;
+  for (const part of caseRes.preview) {
+    const { pos, tri } = part.mesh, lift = s.c_explode && part.kind === 'lid' ? H * .9 : 0;
+    for (let i = 0; i < tri.length; i += 3) {
+      const p = [0, 1, 2].map(k => [pos[3 * tri[i + k]], pos[3 * tri[i + k] + 1], pos[3 * tri[i + k] + 2] + lift]);
+      if (s.c_section && (p[0][1] + p[1][1] + p[2][1]) / 3 > cy) continue;
+      F.push({ p, h: part.kind === 'lid' ? 205 : 28, sat: part.kind === 'lid' ? 45 : 70 });
+      housing.push(p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], p[2][0], p[2][1], p[2][2]);
+    }
+  }
+  return { view: 'case', F, W: [], housing, center: [(bb.x0 + bb.x1) / 2, cy, H / 2], size: Math.hypot(bb.x1 - bb.x0, bb.y1 - bb.y0, H) * 1.1 };
+}
+
+/* луч из пикселя в мир: камера ортогональная, поэтому это просто прямая вдоль взгляда */
+function rayTri(o, d, T, i) {
+  const e1x = T[i + 3] - T[i], e1y = T[i + 4] - T[i + 1], e1z = T[i + 5] - T[i + 2];
+  const e2x = T[i + 6] - T[i], e2y = T[i + 7] - T[i + 1], e2z = T[i + 8] - T[i + 2];
+  const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
+  const det = e1x * px + e1y * py + e1z * pz;
+  if (Math.abs(det) < 1e-9) return null;
+  const inv = 1 / det, tx = o[0] - T[i], ty = o[1] - T[i + 1], tz = o[2] - T[i + 2];
+  const u = (tx * px + ty * py + tz * pz) * inv;
+  if (u < -1e-6 || u > 1 + 1e-6) return null;
+  const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+  const v = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
+  if (v < -1e-6 || u + v > 1 + 1e-6) return null;
+  return (e2x * qx + e2y * qy + e2z * qz) * inv;
+}
+/* куда пришёлся клик: сторона контура или дно/крышка */
+function locate3d(p, nrm) {
+  const info = caseRes.info;
+  if (Math.abs(nrm[2]) > 0.85) return { face: nrm[2] > 0 ? 'top' : 'bottom', x: p[0], y: p[1], z: p[2], p, n: nrm };
+  let best = null;
+  for (const e of info.sides) {
+    const dx = e.b[0] - e.a[0], dy = e.b[1] - e.a[1], l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - e.a[0]) * dx + (p[1] - e.a[1]) * dy) / l2));
+    const d = Math.hypot(p[0] - e.a[0] - t * dx, p[1] - e.a[1] - t * dy);
+    if (!best || d < best.d) best = { d, e, u: t * e.L };
+  }
+  return { face: 'side', edge: best.e.i, u: best.u, v: p[2], z: p[2], p, n: nrm };
+}
+function pick3d(mx, my) {
+  if (!scene || !scene.housing || !caseRes) return null;
+  const w = $('wrap').clientWidth, h = $('wrap').clientHeight;
+  const C = cam3d(w, h, scene.center, scene.size);
+  const qx = (mx - w / 2 - cam.px) / C.k, qy = (h / 2 - my + cam.py) / C.k;
+  const o = C.inv([qx, qy, 0]), d = [-C.dir[0], -C.dir[1], -C.dir[2]];
+  const T = scene.housing;
+  let bt = -Infinity, bi = -1;
+  for (let i = 0; i < T.length; i += 9) {
+    const t = rayTri(o, d, T, i);
+    if (t !== null && t > bt) { bt = t; bi = i; }
+  }
+  if (bi < 0) return null;
+  const p = [o[0] + d[0] * bt, o[1] + d[1] * bt, o[2] + d[2] * bt];
+  const ux = T[bi + 3] - T[bi], uy = T[bi + 4] - T[bi + 1], uz = T[bi + 5] - T[bi + 2];
+  const vx = T[bi + 6] - T[bi], vy = T[bi + 7] - T[bi + 1], vz = T[bi + 8] - T[bi + 2];
+  let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  const l = Math.hypot(...n) || 1;
+  return locate3d(p, n.map(v => v / l));
+}
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+/* метки на корпусе: номера сторон, вырезы и ушки */
+function overlay3d(w, h) {
+  if (!caseRes || !caseRes.info || !scene) return;
+  const C = cam3d(w, h, scene.center, scene.size);
+  const front = n => !n || (n[0] * C.dir[0] + n[1] * C.dir[1] + n[2] * C.dir[2]) < 0.04;
+  const badge = (p, text, bg, dy) => {
+    const q = C.pr(p);
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const wd = ctx.measureText(text).width + 10;
+    ctx.fillStyle = bg; ctx.globalAlpha = .93; roundRectPath(q[0] - wd / 2, q[1] - 8 + dy, wd, 16, 5); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = '#14171a'; ctx.fillText(text, q[0], q[1] + dy + .5);
+  };
+  const hit = hoverHit || pickHit;
+  if (hit) {
+    const q = C.pr(hit.p);
+    ctx.strokeStyle = '#f2a33a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(q[0] - 15, q[1]); ctx.lineTo(q[0] - 4, q[1]); ctx.moveTo(q[0] + 4, q[1]); ctx.lineTo(q[0] + 15, q[1]); ctx.stroke();
+  }
+  if (!s.c_marks) return;
+  for (const e of caseRes.info.sides) if (front(e.ln)) badge(e.lp, String(e.i), '#f2a33a', 0);
+  for (const m of caseRes.info.marks) if (front(m.n)) badge(m.p, m.label, m.kind === 'ear' ? '#7ec8ff' : '#ffe08a', -15);
+}
+function closePick() { pickHit = null; hoverHit = null; $('pick').hidden = true; draw(); }
+function openPick(hit, mx, my) {
+  pickHit = hit;
+  $('pickTitle').textContent = hit.face === 'side'
+    ? `Сторона ${hit.edge} · ${Math.round(hit.u)} мм · h ${Math.round(hit.v)} мм`
+    : `${hit.face === 'top' ? 'Крышка' : 'Дно'} · ${Math.round(hit.x)} × ${Math.round(hit.y)}`;
+  const body = $('pickBody'); body.innerHTML = '';
+  const btn = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; body.appendChild(b); return b; };
+  if (caseTool === 'cut') {
+    for (const [id, k] of Object.entries(CUT_KINDS))
+      btn(k[0] + (k[1] === 'round' ? '' : ` · ${fmt(k[2])}×${fmt(k[3] || k[2])}`), () => addCut(hit, id));
+  } else btn('Ушко крепления здесь', () => addEar(hit));
+  btn('Отмена', closePick);
+  $('pick').hidden = false;
+  const r = $('wrap').getBoundingClientRect(), pw = $('pick').offsetWidth, ph = $('pick').offsetHeight;
+  $('pick').style.left = Math.min(Math.max(6, mx + 8), Math.max(6, r.width - pw - 6)) + 'px';
+  $('pick').style.top = Math.min(Math.max(6, my - 16), Math.max(6, r.height - ph - 6)) + 'px';
+  draw();
+}
+function addCut(hit, kind) {
+  const line = hit.face === 'side' ? `side ${hit.edge} ${Math.round(hit.u)} ${Math.round(hit.v)} ${kind}`
+    : `${hit.face} ${Math.round(hit.x)} ${Math.round(hit.y)} ${kind}`;
+  s.c_cuts = (s.c_cuts ? s.c_cuts.replace(/\s+$/, '') + '\n' : '') + line;
+  $('c_cuts').value = s.c_cuts;
+  closePick(); persist(); renderCuts(); buildCase();
+}
+function addEar(hit) {
+  if (hit.face !== 'side') { say('Ушко ставится на стенку, а не на крышку.'); closePick(); return; }
+  s.c_ears = (s.c_ears ? s.c_ears.replace(/\s+$/, '') + '\n' : '') + `${hit.edge} ${Math.round(hit.u)}`;
+  $('c_ears').value = s.c_ears;
+  closePick(); persist(); renderCuts(); buildCase();
+}
+/* список вырезов и ушек: номера совпадают с метками на корпусе */
+function renderCuts() {
+  const cuts = parseCuts(s.c_cuts), ears = parseEars(s.c_ears);
+  const rows = [];
+  cuts.forEach((c, i) => {
+    const name = c.kind ? CUT_KINDS[c.kind][0] : `${c.shape === 'round' ? 'Ø' : ''}${fmt(c.w)}${c.shape === 'round' ? '' : '×' + fmt(c.h)}`;
+    const where = c.face === 'side' ? `С${c.edge} · ${fmt(c.u ?? 0)} мм · h ${fmt(c.v ?? 0)}`
+      : `${c.face === 'top' ? 'крышка' : 'дно'} · ${fmt(c.x)}×${fmt(c.y)}`;
+    rows.push(`<div><span>В${i + 1} ${name} — ${where}</span><button data-delcut="${c.line}">×</button></div>`);
+  });
+  ears.forEach((e, i) => rows.push(`<div><span>У${i + 1} — сторона ${e.edge}${e.u != null ? ', ' + fmt(e.u) + ' мм' : ''}</span><button data-delear="${e.line}">×</button></div>`));
+  $('cutList').innerHTML = rows.join('') || '<div style="color:var(--dim)">Вырезов и ушек нет</div>';
+  $('cutList').querySelectorAll('[data-delcut]').forEach(b => b.onclick = () => {
+    const ls = s.c_cuts.split('\n'); ls.splice(+b.dataset.delcut, 1); s.c_cuts = ls.join('\n'); $('c_cuts').value = s.c_cuts;
+    persist(); renderCuts(); if (caseRes) buildCase();
+  });
+  $('cutList').querySelectorAll('[data-delear]').forEach(b => b.onclick = () => {
+    const ls = s.c_ears.split('\n'); ls.splice(+b.dataset.delear, 1); s.c_ears = ls.join('\n'); $('c_ears').value = s.c_ears;
+    persist(); renderCuts(); if (caseRes) buildCase();
+  });
+}
+function selectLine(kind, line) {
+  if (line == null) return;
+  const ta = kind === 'ear' ? $('c_ears') : $('c_cuts'), ls = ta.value.split('\n');
+  let start = 0;
+  for (let i = 0; i < line && i < ls.length; i++) start += ls[i].length + 1;
+  ta.focus(); ta.setSelectionRange(start, start + (ls[line] || '').length);
+  say(`Строка ${line + 1} в списке вырезов.`);
+}
+/* попали ли в метку на корпусе */
+function hitMark(mx, my) {
+  if (!caseRes || !caseRes.info || !scene || !s.c_marks) return null;
+  const C = cam3d($('wrap').clientWidth, $('wrap').clientHeight, scene.center, scene.size);
+  let best = null;
+  for (const m of caseRes.info.marks) {
+    const q = C.pr(m.p), d = Math.hypot(q[0] - mx, q[1] - my - 15);
+    if (d < 14 && (!best || d < best.d)) best = { d, m };
+  }
+  return best ? best.m : null;
+}
+const PROFILES = {
+  straight: { c_taper: 0, c_tilt: 0, c_fillet: 2.4, c_split: 0.5, c_wall: 2.4, c_corner: 8 },
+  hailong: { c_taper: 1.4, c_tilt: 22, c_fillet: 2.4, c_split: 0.82, c_wall: 2.4, c_corner: 10 },
+  frame: { c_taper: 0.6, c_tilt: 0, c_fillet: 2.4, c_split: 0.5, c_wall: 2.6, c_corner: 6 },
+};
+function setCaseTool(t) {
+  caseTool = t;
+  document.querySelectorAll('[data-casetool]').forEach(b => b.classList.toggle('on', b.dataset.casetool === t));
+  if (t === 'view') hoverHit = null;
+  cv.style.cursor = t === 'view' ? '' : 'crosshair';
+  $('pick').hidden = true; pickHit = null;
+  draw();
+}
+document.querySelectorAll('[data-casetool]').forEach(b => b.onclick = () => setCaseTool(b.dataset.casetool));
+$('cBuild').onclick = async () => { await buildCase(); if (view !== 'case') setView('case'); };
+$('cutKind').innerHTML = Object.entries(CUT_KINDS).map(([id, k]) => `<option value="${id}">${k[0]}</option>`).join('');
+$('cutAdd').onclick = () => {
+  const hit = pickHit || { face: 'side', edge: 1, u: caseRes && caseRes.info.sides[0] ? caseRes.info.sides[0].L / 2 : 100, v: 40 };
+  addCut(hit, $('cutKind').value);
+};
+async function caseExport(ext) {
+  if (!caseRes) await buildCase();
+  if (!caseRes) return;
+  const enc = new TextEncoder(), files = [];
+  say('Готовлю файлы…'); await new Promise(r => setTimeout(r, 20));
+  for (const p of caseRes.print) files.push([`${p.name}.${ext}`, ext === 'stl' ? window.Enclosure.stl(p.mesh) : enc.encode(window.Enclosure.step(p.mesh, p.name))]);
+  download(base() + `_case_${ext}.zip`, zip(files));
+  say(`Файлов: ${files.length}. Крышка уже перевёрнута для печати (потолком вниз).` + (ext === 'step' ? ' STEP — плоские грани, замкнутое тело (мм).' : ''));
+}
+$('cxs').onclick = () => caseExport('stl');
+$('cxp').onclick = () => caseExport('step');
 
 /* ---------- файлы ---------- */
 function download(name, data, type = 'application/octet-stream') {
@@ -796,5 +1172,8 @@ $('file').onchange = async e => {
   e.target.value = '';
 };
 new ResizeObserver(() => draw()).observe($('wrap'));
+/* крюк для отладки из консоли и автотестов */
+window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get case() { return caseRes; }, get scene() { return scene; } };
+renderCuts();
 recompute();
 })();

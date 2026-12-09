@@ -146,7 +146,13 @@ function evaluate(group, S, P, nb) {
   }
   let maxStep = 0;
   group.forEach((g, i) => { if (g >= 0) for (const j of nb[i]) if (group[j] >= 0) maxStep = Math.max(maxStep, Math.abs(group[j] - g)); });
-  return { G, broken, wrong, links, maxStep };
+  // параллельные контакты внутри групп: сколько банок не касаются всех P-1 соседей
+  const parDeg = new Array(group.length).fill(0);
+  group.forEach((gg, i) => { if (gg >= 0) for (const j of nb[i]) if (group[j] === gg) parDeg[i]++; });
+  let parMiss = 0, parMin = P - 1, parEdges = 0;
+  G.forEach(ids => ids.forEach(i => { parMin = Math.min(parMin, parDeg[i]); if (parDeg[i] < P - 1) parMiss++; parEdges += parDeg[i]; }));
+  parEdges /= 2;
+  return { G, broken, wrong, links, maxStep, parMiss, parMin, parEdges };
 }
 
 /* Автоподключение: пробуем разные «змейки» и берём лучшую */
@@ -182,7 +188,7 @@ function autoGroups(cells, m, pack, S, P) {
 }
 
 /* ---------- умная расстановка (имитация отжига) ---------- */
-function optimizer(nb, S, P, start, seed = 1, cost = null) {
+function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
   const n = nb.length, g = start.slice(), T = 2 * P - 1;
   let rnd = seed >>> 0 || 1;
   const rand = () => { rnd ^= rnd << 13; rnd >>>= 0; rnd ^= rnd >>> 17; rnd ^= rnd << 5; rnd >>>= 0; return rnd / 4294967296; };
@@ -199,11 +205,27 @@ function optimizer(nb, S, P, start, seed = 1, cost = null) {
     }
     return c;
   }
-  const linkScore = v => 12 * Math.min(v, T) - 5 * Math.pow(Math.max(0, P - v), 2) - (v === 0 ? 400 : 0);
+  // серия: награда за контакты до P, штраф за недобор до P (квадратичный), жёстко за ноль
+  const LS = opts.linkGain != null ? opts.linkGain : 25;
+  const LQ = opts.linkPen != null ? opts.linkPen : 5;
+  const linkScore = v => LS * Math.min(v, P) - LQ * Math.pow(Math.max(0, P - v), 2) - (v === 0 ? 400 : 0);
   function edge(a, b) { // вклад ребра между метками a и b (без связей соседних групп)
     if (a < 0 || b < 0) return 0;
     const d = Math.abs(a - b);
     return 1.5 + (d === 0 ? 4 : d === 1 ? 0 : -0.25 * Math.min(d - 1, 6));
+  }
+  // параллельная плотность: каждая банка группы должна касаться как минимум
+  // min(P-1, 2) соседей — это максимум, достижимый для 4P (ромб или блок),
+  // полный «каждая-с-каждой» при 4P в решётке невозможен. Хвост (0–1 сосед)
+  // штрафуем сильнее, чтобы не оставалось одиночных банок.
+  const PAR_T = Math.max(0, Math.min(P - 1, 2));
+  const pen = (d, used) => used ? (d < PAR_T ? (PAR_T - d) * 2 : 0) : 0;
+  const PAR_W = opts.parW != null ? opts.parW : 80; // вес нехватки параллельных контактов
+  const deg = new Int16Array(n);    // число соседей с той же меткой
+  let parPen = 0;
+  for (let i = 0; i < n; i++) {
+    deg[i] = nb[i].reduce((t, j) => t + (g[j] === g[i] && g[i] >= 0 ? 1 : 0), 0);
+    parPen += pen(deg[i], g[i] >= 0);
   }
   let local = 0;
   for (let i = 0; i < n; i++) for (const j of nb[i]) if (j > i) {
@@ -211,7 +233,7 @@ function optimizer(nb, S, P, start, seed = 1, cost = null) {
     if (g[i] >= 0 && g[j] >= 0 && Math.abs(g[i] - g[j]) === 1) links[Math.min(g[i], g[j])]++;
   }
   const comp = members.map((_, k) => comps(k));
-  let score = local;
+  let score = local - PAR_W * parPen;
   // чем дальше занятое место от центра сборки, тем хуже: без дыр и островов
   if (cost) g.forEach((v, i) => { if (v >= 0) score -= cost[i]; });
   for (let k = 0; k + 1 < S; k++) score += linkScore(links[k]);
@@ -221,8 +243,19 @@ function optimizer(nb, S, P, start, seed = 1, cost = null) {
   const touched = new Map();
   function setLabel(i, v) {
     const old = g[i];
+    // параллельная плотность: степень самой клетки и её соседей
+    const bdi = deg[i];
+    const adi = nb[i].reduce((t, j) => t + (g[j] === v ? 1 : 0), 0);
+    parPen += pen(adi, v >= 0) - pen(bdi, old >= 0);
+    deg[i] = adi;
     for (const j of nb[i]) {
       const o = g[j];
+      if (o >= 0 && (o === old || o === v)) {
+        const bdj = deg[j];
+        const adj = bdj + (o === v ? 1 : 0) - (o === old ? 1 : 0);
+        parPen += pen(adj, true) - pen(bdj, true);
+        deg[j] = adj;
+      }
       local += edge(v, o) - edge(old, o);
       for (const [x, s] of [[old, -1], [v, 1]]) if (x >= 0 && o >= 0 && Math.abs(x - o) === 1) {
         const k = Math.min(x, o); if (!touched.has(k)) touched.set(k, links[k]); links[k] += s;
@@ -244,9 +277,9 @@ function optimizer(nb, S, P, start, seed = 1, cost = null) {
       if (a === b) continue;
       const temp = temp0 * Math.pow(temp1 / temp0, it / iters);
       touched.clear();
-      const local0 = local;
+      const local0 = local, par0 = parPen;
       setLabel(i, b); setLabel(j, a);
-      let delta = local - local0;
+      let delta = local - local0 - PAR_W * (parPen - par0);
       if (cost && (a < 0) !== (b < 0)) delta += a < 0 ? cost[j] - cost[i] : cost[i] - cost[j];
       for (const [k, v] of touched) delta += linkScore(links[k]) - linkScore(v);
       const ca = a >= 0 ? comps(a) : 0, cb = b >= 0 ? comps(b) : 0;

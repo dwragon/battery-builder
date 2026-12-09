@@ -56,3 +56,8 @@ THIS SOFTWARE.
  *                                                                              *
  * This is a translation of the C# Clipper library to Javascript.               *
  * Int128 struct of C# is implemented using JSBN of Tom Wu.                     *
+
+== manifold (manifold-3d, сборка в WebAssembly) ==
+Движок булевых операций над 3D-сетками, используется для корпуса.
+Apache License 2.0, Copyright (c) 2021-2024 The Manifold Authors.
+Полный текст лицензии: https://www.apache.org/licenses/LICENSE-2.0
