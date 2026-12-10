@@ -73,6 +73,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
       } else add('WebGL', 'нет');
       add('WebGL2', (function () { try { return !!c.getContext('webgl2'); } catch (e) { return 'нет'; } })());
       add('Worker', typeof Worker !== 'undefined' ? 'есть' : 'нет');
+      add('WebAssembly', typeof WebAssembly !== 'undefined' ? 'есть' : 'нет');
+      add('ResizeObserver', typeof ResizeObserver !== 'undefined' ? 'есть' : 'нет');
       add('localStorage', (function () { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return 'ок'; } catch (e) { return 'нет (' + (e.name || e.message) + ')'; } })());
       add('С диска', location.protocol === 'file:' ? 'да' : 'нет');
     } catch (e) { add('env', 'ошибка ' + e); }
@@ -133,6 +135,33 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
     } catch (e) {}
   }
   window.APP_VERSION = '2026-12-10';
+  /* Самопроверка окружения: по ней сразу видно, на чём спотыкается браузер. */
+  function selftest() {
+    var out = [], finish = null;
+    function set(k, v) { out.push('  ' + k + ': ' + v); log('проверка', k + ': ' + v); }
+    try { set('ClipperLib', typeof window.ClipperLib !== 'undefined' ? 'есть' : 'НЕТ'); } catch (e) {}
+    try { set('earcut', typeof window.earcut !== 'undefined' ? 'есть' : 'НЕТ'); } catch (e) {}
+    try { set('Geom', typeof window.Geom !== 'undefined' ? 'есть' : 'НЕТ'); } catch (e) {}
+    try { set('Enclosure', typeof window.Enclosure !== 'undefined' ? 'есть' : 'НЕТ'); } catch (e) {}
+    try {
+      var buf = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+      new WebAssembly.Module(buf);
+      set('WebAssembly', 'ок');
+    } catch (e) { set('WebAssembly', 'ошибка ' + (e && e.message)); }
+    try { set('atob', atob('eA==') === 'x' ? 'ок' : 'ошибка'); } catch (e) { set('atob', 'ошибка'); }
+    var done = false;
+    function end() { if (done) return; done = true; if (finish) { try { finish.terminate(); } catch (e) {} } }
+    try {
+      var url = URL.createObjectURL(new Blob(['onmessage=function(){postMessage(1)}'], { type: 'text/javascript' }));
+      var w = new Worker(url);
+      finish = w;
+      w.onmessage = function () { end(); set('Worker из Blob', 'ок'); };
+      w.onerror = function () { end(); set('Worker из Blob', 'ошибка'); };
+      w.postMessage(1);
+      setTimeout(function () { if (!done) { end(); set('Worker из Blob', 'нет ответа'); } }, 2000);
+    } catch (e) { set('Worker из Blob', 'ошибка ' + (e && e.message)); }
+  }
+  setTimeout(selftest, 800);
   window.DIAG = {
     log: log,
     text: text,
@@ -10652,7 +10681,8 @@ $('file').onchange = async e => {
   catch (err) { say('Не удалось прочитать файл проекта.'); }
   e.target.value = '';
 };
-new ResizeObserver(() => draw()).observe($('wrap'));
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe($('wrap'));
+else addEventListener('resize', () => draw());
 /* крюк для отладки из консоли и автотестов */
 window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get case() { return caseRes; }, get scene() { return scene; } };
 $('diag').onclick = () => { LOG('журнал', 'открыт вручную'); window.DIAG ? window.DIAG.show('Журнал приложения') : say('Журнал недоступен.'); };

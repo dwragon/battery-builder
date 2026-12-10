@@ -1386,7 +1386,8 @@ $('file').onchange = async e => {
   catch (err) { say('Не удалось прочитать файл проекта.'); }
   e.target.value = '';
 };
-new ResizeObserver(() => draw()).observe($('wrap'));
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe($('wrap'));
+else addEventListener('resize', () => draw());
 /* крюк для отладки из консоли и автотестов */
 window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get case() { return caseRes; }, get scene() { return scene; } };
 $('diag').onclick = () => { LOG('журнал', 'открыт вручную'); window.DIAG ? window.DIAG.show('Журнал приложения') : say('Журнал недоступен.'); };
