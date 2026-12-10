@@ -12,6 +12,7 @@ let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
 let view = 'top', tool = 'move', poly = [], keep = null, L = null, group = [], nb = [], ev = null, drawPts = [], mesh = null;
 let sel = -1, hover = null, busy = 0, leadTool = null, bmsPlacedFor = null, bmsManual = false;
+let skipPlace = false; // следующий recompute не переставляет плату к минусу
 if (!Array.isArray(s.cons)) s.cons = [];
 let cam = { z: 1, px: 0, py: 0 }, rot = { a: -0.6, b: 0.9 }, tf = null;
 const cv = $('cv'), ctx = cv.getContext('2d');
@@ -102,6 +103,8 @@ function placeBmsToMinus() {
       for (let x = bb.x0 + s.clear; x + fl <= bb.x1; x += 10) {
         if (!bmsInside(x, y)) continue;
         s.bmsX = x; s.bmsY = y;
+        // плата «в плоскости» и «сбоку» стоит рядом с банками, а не на них
+        if ((s.bmsPos === 'plane' || onSide()) && group.some((v, i) => v >= 0 && underBms(L.cells[i]))) continue;
         const mn = bmsPad(s.bmsNeg), pl = bmsPad(padOpposite(s.bmsNeg));
         // минус чуть важнее, но плюс тоже должен быть рядом: плата садится между концами цепочки
         const d = 1.5 * Math.hypot(mn.x - pm.x, mn.y - pm.y) + Math.hypot(pl.x - pp.x, pl.y - pp.y);
@@ -189,6 +192,11 @@ function placeBms(bb) {
       if (bmsInside(x, y)) { s.bmsX = Math.round(x); s.bmsY = Math.round(y); return; }
   s.bmsX = bb.x0; s.bmsY = bb.y0;
 }
+/* начальная раскладка групп для набора мест Lx (то же, что делает recompute) */
+function groupsFor(Lx) {
+  return s.layout === 'factory' ? Geom.factoryGroups(Lx.cells, Lx.m, s.pack, s.S, s.P)
+    : Geom.autoGroups(Lx.cells, Lx.m, s.pack, s.S, s.P, { bms: leadToBms() ? bmsPads() : null });
+}
 function recompute() {
   busy++; stopPool(); $('smart').disabled = false; $('smart').textContent = 'Умная расстановка';
   syncInputs();
@@ -203,7 +211,7 @@ function recompute() {
     if (s.bmsPos === 'plane') keep = { x: s.bmsX, y: s.bmsY, w: s.bl, h: s.bw, a: s.bang };
   }
   L = Geom.layout(s, poly, keep);
-  const baseGroups = () => s.layout === 'factory' ? Geom.factoryGroups(L.cells, L.m, s.pack, s.S, s.P) : Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P, { bms: leadToBms() ? bmsPads() : null });
+  const baseGroups = () => groupsFor(L);
   LOG('раскладка', `${s.S}S${s.P}P · ${s.shape} ${s.pack} · ячеек ${L.cells.length} · ${s.layout}`);
   if (onSide()) {
     const assigned = () => manual && manual.group.length === L.cells.length ? manual.group : baseGroups();
@@ -221,7 +229,16 @@ function recompute() {
   L.sig = sig;
   // плата к минусу сборки: переставляем при смене раскладки (если не таскали руками)
   if (s.contactsToBms && bmsOn() && !bmsManual && bmsPlacedFor !== sig) {
-    if (placeBmsToMinus()) nb = Geom.neighbours(L.cells, L.m, s.pack);
+    if (skipPlace) skipPlace = false; // второй проход после переноса платы: сама плата уже стоит
+    else {
+      const was = [s.bmsX, s.bmsY, s.bang].join();
+      if (placeBmsToMinus()) {
+        // плата «в плоскости» и «сбоку» вырезает место в решётке — при переносе
+        // раскладку надо построить заново, иначе под платой останутся банки
+        if ((s.bmsPos === 'plane' || onSide()) && [s.bmsX, s.bmsY, s.bang].join() !== was) { skipPlace = true; recompute(); return; }
+        nb = Geom.neighbours(L.cells, L.m, s.pack);
+      }
+    }
     bmsPlacedFor = sig;
   }
   ev = Geom.evaluate(group, s.S, s.P, nb);
@@ -717,7 +734,8 @@ async function optimizeParallel(job) {
     let next = 0;
     await Promise.all(pool.map(async w => {
       while (next < count) {
-        const i = next++, st = (job.alt && (i & 1)) ? job.alt : start;
+        // альтернативный старт нужен только горячему проходу; доводку ведём от лучшего
+        const i = next++, st = (!pass && job.alt && (i & 1)) ? job.alt : start;
         res.push(await ask(w, { ...job, start: st, seed: 1 + i + pass * 100, iters, t0, t1 }));
       }
     }));
@@ -1073,13 +1091,6 @@ function fitCase() {
   const bb = Geom.bbox(base);
   const w0 = bb.x1 - bb.x0, h0 = bb.y1 - bb.y0;
   if (w0 < 1 || h0 < 1) return;
-  const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
-  const pad = s.d / 2 + s.fit + s.clear;
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
-  L.cells.forEach((c, i) => { if (group[i] >= 0) { add(c.x - pad, c.y - pad); add(c.x + pad, c.y + pad); } });
-  if (bmsOn() && s.bmsX != null) for (const p of bmsCorners()) add(p.x, p.y);
-  if (!isFinite(x0)) return;
   const old = { cw: s.cw, ch: s.ch, tb: s.tb, th: s.th, ta: s.ta, pts: s.pts, bmsX: s.bmsX, bmsY: s.bmsY };
   const applyK = (kx, ky) => {
     if (s.shape === 'rect') { s.cw = Math.max(20, Math.round(old.cw * kx)); s.ch = Math.max(20, Math.round(old.ch * ky)); }
@@ -1098,13 +1109,6 @@ function fitCase() {
     }
     return true;
   };
-  const fits = (kx, ky) => {
-    applyK(kx, ky);
-    const P = outline();
-    const n = Geom.layout(s, P, null).cells.length, okb = bmsIn(P);
-    LOG('подгонка', `x ${kx.toFixed(3)} y ${ky.toFixed(3)} · банок ${n} из ${need} · BMS ${okb ? 'внутри' : 'снаружи'}`);
-    return n >= need && okb;
-  };
   // минимальный равномерный масштаб, при котором ещё влезают S·P банок и BMS:
   // контур уменьшается, пока раскладка не перестанет вмещать нужное число банок;
   // плату при этом подталкиваем внутрь, чтобы она не вылезала за край
@@ -1122,7 +1126,10 @@ function fitCase() {
     s.bmsX = ox; s.bmsY = oy;
     return false;
   };
-  const fitsK = kk => {
+  // масштаб годится, если влезают все банки и плата, а стартовая раскладка групп
+  // рабочая: группы связны и между соседними группами есть контакт. Иначе на
+  // плотном краю «минимум» даёт корпус, в котором группы не собираются.
+  const okK = kk => {
     applyK(kk, kk);
     const P = outline();
     if (!clampBms(P)) return false;
@@ -1132,16 +1139,17 @@ function fitCase() {
     if (onSide() && L2.cells.some(c => underBms(c))) {
       L2 = Geom.layout(s, P, { x: s.bmsX, y: s.bmsY, w: s.bl, h: s.bt, a: s.bang });
     }
-    return L2.cells.length >= need;
+    if (L2.cells.length < need) return false;
+    const g = groupsFor(L2), e = Geom.evaluate(g, s.S, s.P, Geom.neighbours(L2.cells, L2.m, s.pack));
+    return !e.wrong.length && (s.allowSplit || !e.broken.length) && !e.links.some(n => !n);
   };
   let lo = 0.1, hi = 1;
-  if (!fitsK(hi)) { // даже текущий не вмещает (например, BMS снаружи) — растим
-    for (let i = 0; i < 30 && !fitsK(hi) && hi < 3; i++) hi *= 1.05;
-    lo = hi / 1.05;
-  } else {
-    for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (fitsK(m)) hi = m; else lo = m; }
+  if (!okK(hi)) { // даже текущий не годится (например, BMS снаружи) — растим шагом 5%
+    do { lo = hi; hi *= 1.05; } while (hi < 3 && !okK(hi));
   }
-  if (!fitsK(hi)) { applyK(1, 1); recompute(); say('Не удалось подогнать: BMS не помещается в контур или банок слишком много для этой формы.'); return; }
+  // уточняем между «не годится» и «годится»; после роста lo тоже известен
+  for (let i = 0; i < 24 && hi - lo > 0.0004; i++) { const m = (lo + hi) / 2; if (okK(m)) hi = m; else lo = m; }
+  if (!okK(hi)) { applyK(1, 1); recompute(); say('Не удалось подогнать: BMS не помещается в контур, банок слишком много для этой формы или группы не собираются.'); return; }
   applyK(hi, hi); clampBms(outline());
   manual = null;
   recompute();

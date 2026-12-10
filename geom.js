@@ -81,13 +81,26 @@ function layout(s, poly, keep) {
   }
   const px = m.px, py = hex ? m.px * Math.sqrt(3) / 2 : m.py;
   if ((2 * R / px) * (2 * R / py) > 6000) return { cells: [], m, angle: 0, tooBig: true };
-  let best = null;
-  for (const ang of angles) {
+  const place = (ang, ox, oy) => {
     const a = ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
-    // базовые сдвиги: равномерная сетка + прижим к левому нижнему углу
+    const cells = [];
+    const nr = Math.ceil(R / py) + 2, nc = Math.ceil(R / px) + 2;
+    for (let r = -nr; r <= nr; r++) for (let c = -nc; c <= nc; c++) {
+      const u = c * px + ox + (hex && (r & 1) ? px / 2 : 0), v = r * py + oy;
+      const p = { x: cx + u * ca - v * sa, y: cy + u * sa + v * ca };
+      if (fits(p, s, m, poly, keep)) cells.push({ x: p.x, y: p.y, u, v, r, c });
+    }
+    return cells;
+  };
+  // период решётки по сдвигу: по u — шаг, по v — строка (для сот две строки: чётность)
+  const perU = px, perV = py * (hex ? 2 : 1);
+  let best = null;
+  const tops = []; // лучшие грубые кандидаты по каждому углу — их уточним мелкой сеткой
+  for (const ang of angles) {
+    // базовые сдвиги: равномерная сетка + прижим к углам габарита
     const offs = [];
     const n = 8;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) offs.push([i / n * px, j / n * py * (hex ? 2 : 1)]);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) offs.push([i / n * perU, j / n * perV]);
     if (Math.abs(ang % 90) < .01) {
       const hw = s.pack === 'holder' ? s.hx / 2 : m.ro, hh = s.pack === 'holder' ? s.hy / 2 : m.ro;
       const swap = Math.abs(ang - 90) < .01;
@@ -95,18 +108,31 @@ function layout(s, poly, keep) {
       const X2 = bb.x1 - s.clear - hw - cx, Y2 = bb.y1 - s.clear - hh - cy;
       for (const x of [X, X2]) for (const y of [Y, Y2]) offs.push(swap ? [y, -x] : [x, y]);
     }
+    const scored = [];
     for (const [ox, oy] of offs) {
-      const cells = [];
-      const nr = Math.ceil(R / py) + 2, nc = Math.ceil(R / px) + 2;
-      for (let r = -nr; r <= nr; r++) for (let c = -nc; c <= nc; c++) {
-        const u = c * px + ox + (hex && (r & 1) ? px / 2 : 0), v = r * py + oy;
-        const p = { x: cx + u * ca - v * sa, y: cy + u * sa + v * ca };
-        if (fits(p, s, m, poly, keep)) cells.push({ x: p.x, y: p.y, u, v, r, c });
-      }
-      if (!best || cells.length > best.cells.length) best = { cells, angle: ang };
-      if (s.pack === 'holder' && cells.length === 0) continue;
+      const cells = place(ang, ox, oy);
+      scored.push({ n: cells.length, ang, ox, oy });
+      if (!best || cells.length > best.cells.length) best = { cells, angle: ang, ox, oy };
     }
+    scored.sort((p, q) => q.n - p.n);
+    tops.push(...scored.slice(0, 3));
   }
+  // грубая сетка 8×8 пропускает точные сдвиги, при которых к краю влезает ещё ряд:
+  // у треугольников и произвольных контуров это даёт +1…2 места. Уточняем у лучших.
+  if (!s.noRefine) {
+    const around = (t, du, dv, K) => {
+      for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) {
+        if (!i && !j) continue;
+        const ox = t.ox + i * du / K, oy = t.oy + j * dv / K, cells = place(t.ang, ox, oy);
+        if (cells.length > best.cells.length) best = { cells, angle: t.ang, ox, oy };
+      }
+    };
+    const top = best.cells.length;
+    for (const t of tops) if (t.n >= top - 4) around(t, perU / 8, perV / 8, 3);
+    // дальше сужаем окно вокруг лучшего: точный сдвиг ищется в несколько уровней
+    for (let lv = 1; lv <= 2; lv++) around({ ang: best.angle, ox: best.ox, oy: best.oy }, perU / 8 / Math.pow(3, lv), perV / 8 / Math.pow(3, lv), 3);
+  }
+  delete best.ox; delete best.oy;
   best.m = m;
   return best;
 }
@@ -225,8 +251,11 @@ function autoGroups(cells, m, pack, S, P, opts = {}) {
 /* ---------- умная расстановка (имитация отжига) ---------- */
 function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
   const n = nb.length, g = start.slice(), T = 2 * P - 1;
-  let rnd = seed >>> 0 || 1;
+  // xorshift32 с малым seed (1, 2, 3…) первые числа отдаёт почти нулевыми и коррелированными
+  // между потоками — перемешиваем seed и прогреваем генератор
+  let rnd = (Math.imul((seed >>> 0) ^ 0x9E3779B9, 0x85EBCA6B) >>> 0) || 1;
   const rand = () => { rnd ^= rnd << 13; rnd >>>= 0; rnd ^= rnd >>> 17; rnd ^= rnd << 5; rnd >>>= 0; return rnd / 4294967296; };
+  for (let w = 0; w < 8; w++) rand();
   const members = Array.from({ length: S }, () => new Set());
   g.forEach((v, i) => { if (v >= 0) members[v].add(i); });
   const links = new Array(S).fill(0); // links[k]: контакты групп k и k+1
@@ -635,17 +664,42 @@ function tiles(cells, m, bx, by) {
 }
 
 /* Заводская раскладка: параллельная группа — целый столбец банок.
-   Так силовая лента ложится крупными кусками (как в готовых АКБ), а не «забором». */
+   Так силовая лента ложится крупными кусками (как в готовых АКБ), а не «забором».
+   Столбцы берутся по осям самой решётки (c, r) и идут змейкой: конец одного столбца
+   соседствует с началом следующего, поэтому группа, перешагнувшая границу столбцов,
+   остаётся связной. В сотах столбец по x — это зигзаг, а не «банки с одинаковым x». */
 function factoryGroups(cells, m, pack, S, P) {
-  const need = S * P;
+  const need = S * P, n = cells.length;
+  const group0 = () => new Array(n).fill(-1);
+  const fill = order => { const g = group0(); order.slice(0, need).forEach((i, k) => { g[i] = Math.floor(k / P); }); return g; };
   const bb = bbox(cells);
   const alongX = (bb.x1 - bb.x0) >= (bb.y1 - bb.y0);
-  const order = cells.map((_, i) => i).sort((i, j) => alongX
+  const legacy = fill(cells.map((_, i) => i).sort((i, j) => alongX
     ? (cells[i].x - cells[j].x || cells[i].y - cells[j].y)
-    : (cells[i].y - cells[j].y || cells[i].x - cells[j].x));
-  const group = new Array(cells.length).fill(-1);
-  order.slice(0, need).forEach((i, k) => { group[i] = Math.floor(k / P); });
-  return group;
+    : (cells[i].y - cells[j].y || cells[i].x - cells[j].x)));
+  if (!n || cells[0].r === undefined) return legacy; // нет решётчатых координат (ручные места)
+  const nb = neighbours(cells, m, pack);
+  const rank = g => {
+    const e = evaluate(g, S, P, nb);
+    const noLink = e.links.filter(x => !x).length, weak = e.links.reduce((t, x) => t + Math.max(0, 2 - x), 0);
+    return -e.broken.length * 1000 - noLink * 1000 - weak * 10 - e.maxStep * 3 + e.links.reduce((t, x) => t + Math.min(x, 2 * P), 0) * .1;
+  };
+  let best = legacy, bs = rank(legacy);
+  for (const [major, minor] of [['c', 'r'], ['r', 'c']]) {
+    const ks = [...new Set(cells.map(c => c[major]))].sort((a, b) => a - b);
+    for (const flipMajor of [false, true]) for (const flipMinor of [false, true]) {
+      const idx = new Map((flipMajor ? ks.slice().reverse() : ks).map((k, i) => [k, i]));
+      const order = cells.map((_, i) => i).sort((i, j) => {
+        const a = cells[i], b = cells[j], ia = idx.get(a[major]), ib = idx.get(b[major]);
+        if (ia !== ib) return ia - ib;
+        // чётные столбцы идут в одну сторону, нечётные — в обратную
+        return (a[minor] - b[minor]) * ((ia & 1) !== (flipMinor ? 1 : 0) ? -1 : 1);
+      });
+      const g = fill(order), sc = rank(g);
+      if (sc > bs + 1e-9) { bs = sc; best = g; }
+    }
+  }
+  return best;
 }
 
 /* Ленты одной стороны, разбитые на отдельные куски (каждый кусок — цельная лента). */
@@ -730,15 +784,26 @@ function brickGroups(cells, nb, S, P) {
   for (let g = 0; g < S; g++) if (members[g].length) gs.push(g);
   if (!gs.length) return group;
   const cent = g => cen(members[g]);
-  const shared = (a, b) => { let c = 0; for (const i of members[a]) for (const j of nb[i]) if (group[j] === b) c++; return c; };
-  const adjOf = a => gs.filter(b => b !== a && shared(a, b) > 0);
+  // число контактов между группами считаем один раз: dfs ниже зовёт их очень часто
+  const shMat = new Map();
+  for (const a of gs) for (const i of members[a]) for (const j of nb[i]) {
+    const b = group[j];
+    if (b >= 0 && b !== a) { const k = a * 1000 + b; shMat.set(k, (shMat.get(k) || 0) + 1); }
+  }
+  const shared = (a, b) => shMat.get(a * 1000 + b) || 0;
+  const adjList = new Map(gs.map(a => [a, gs.filter(b => b !== a && shared(a, b) > 0)]));
+  const adjOf = a => adjList.get(a);
   const path = [], seen = new Set();
+  // перебор ограничен: в плотной плитке без гамильтонова пути он растёт экспоненциально
+  // и вешает страницу (например, 70S1P в треугольнике) — тогда идём в запасной вариант
+  let budget = 30000;
   const dfs = g => {
+    if (--budget < 0) return false;
     path.push(g); seen.add(g);
     if (path.length === gs.length) return true;
+    const free = x => adjOf(x).filter(y => !seen.has(y)).length;
     const cand = adjOf(g).filter(h => !seen.has(h))
-      .sort((a, b) => (shared(g, a) >= 2 ? 0 : 1) - (shared(g, b) >= 2 ? 0 : 1)
-        || adjOf(a).filter(x => !seen.has(x)).length - adjOf(b).filter(x => !seen.has(x)).length);
+      .sort((a, b) => (shared(g, a) >= 2 ? 0 : 1) - (shared(g, b) >= 2 ? 0 : 1) || free(a) - free(b));
     for (const h of cand) if (dfs(h)) return true;
     path.pop(); seen.delete(g);
     return false;
