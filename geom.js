@@ -391,7 +391,9 @@ function gauss(A, b) {
 /* pin — номер точки, которую тянут мышью: её стараемся оставить на месте */
 function solve(pts, cons, pin = -1) {
   if (!cons.length) return { pts, ok: true };
-  const x0 = pts.flatMap(p => [p.x, p.y]), N = x0.length;
+  let x0 = [];
+  for (const p of pts) { x0.push(p.x, p.y); }
+  const N = x0.length;
   const unpack = x => pts.map((_, i) => ({ x: x[2 * i], y: x[2 * i + 1] }));
   let x = x0.slice();
   for (const w of [0.05, 0.005, 0.0002, 0.00001]) {
@@ -639,7 +641,43 @@ function stripPieces(cells, nb, group, bottom, mode) {
   return [...byRoot.values()];
 }
 
-const api = { optimizer, strips, stripPieces, solve, metrics, layout, neighbours, evaluate, autoGroups, factoryGroups, holderMesh, stl, tiles, bbox, inPoly };
+/* ---------- медные шины: островки для вырезания ----------
+   По раскладке строим плоские контуры шин: полоса шириной w между банками
+   плюс круглая площадка у каждой банки, по желанию отверстие под сварку.
+   Возвращает обе стороны: [{ bottom, pieces: [ [пути в мм] ] }] */
+function stripShapes(cells, nb, group, opts = {}) {
+  const w = Math.max(2, opts.width || 8);
+  const padD = Math.max(w, opts.pad || w + 2);
+  const holeD = Math.max(0, opts.hole || 0);
+  const mode = opts.mode || 'all';
+  const mm = path => path.map(p => ({ x: p.X / SC, y: p.Y / SC }));
+  const out = [];
+  for (const bottom of [false, true]) {
+    const pieces = [];
+    for (const edges of stripPieces(cells, nb, group, bottom, mode)) {
+      const subj = [], seen = new Set();
+      for (const [i, j] of edges) {
+        seen.add(i); seen.add(j);
+        const a = cells[i], b = cells[j];
+        const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+        const nx = -dy / L * w / 2, ny = dx / L * w / 2;
+        subj.push(orient([[a.x + nx, a.y + ny], [b.x + nx, b.y + ny], [b.x - nx, b.y - ny], [a.x - nx, a.y - ny]].map(p => IP({ x: p[0], y: p[1] })), true));
+      }
+      for (const i of seen) subj.push(circle(cells[i], padD / 2, 36));
+      let polys = bool(C.ClipType.ctUnion, subj);
+      if (holeD > 0 && holeD < padD) {
+        const holes = [...seen].map(i => circle(cells[i], holeD / 2, 36));
+        polys = bool(C.ClipType.ctDifference, polys, holes);
+      }
+      polys = C.Clipper.CleanPolygons(polys, 25).filter(p => p.length > 2 && Math.abs(C.Clipper.Area(p)) > 0.3 * SC * SC);
+      if (polys.length) pieces.push(polys.map(mm));
+    }
+    out.push({ bottom, pieces });
+  }
+  return out;
+}
+
+const api = { optimizer, strips, stripPieces, stripShapes, solve, metrics, layout, neighbours, evaluate, autoGroups, factoryGroups, holderMesh, stl, tiles, bbox, inPoly };
 root.Geom = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

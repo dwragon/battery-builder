@@ -14,7 +14,7 @@ window.GL3D = (canvas => {
     prog = gl.createProgram();
     for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s); }
     gl.linkProgram(prog);
-    U = Object.fromEntries(['center', 'r', 'pan', 'res', 'k', 'range', 'flat_'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    U = {}; ['center', 'r', 'pan', 'res', 'k', 'range', 'flat_'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
     A = ['p', 'n', 'c'].map(n => gl.getAttribLocation(prog, n));
     tri = { buf: gl.createBuffer(), n: 0 }; lines = { buf: gl.createBuffer(), n: 0 };
   }

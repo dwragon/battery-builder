@@ -67,7 +67,7 @@ function loft(M, ring, levels) {
   const n = ring.length, V = [], T = [];
   const add = (x, y, z) => { V.push(x, y, z); return V.length / 3 - 1; };
   const idx = levels.map(lv => ring.map(p => add(p.x + p.nx * lv.d * p.k, p.y + p.ny * lv.d * p.k, lv.z)));
-  const flat = (ids) => ids.flatMap(i => [V[3 * i], V[3 * i + 1]]);
+  const flat = (ids) => { const out = []; for (const i of ids) { out.push(V[3 * i], V[3 * i + 1]); } return out; };
   for (let k = 0; k + 1 < levels.length; k++) {
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, a = idx[k][i], b = idx[k][j], c = idx[k + 1][j], d = idx[k + 1][i];

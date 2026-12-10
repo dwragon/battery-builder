@@ -6,7 +6,8 @@ const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15,
   pack: 'hex', layout: 'smart', hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
   c_profile: 'hailong', c_taper: 1.4, c_tilt: 22, c_tiltAxis: 'x', c_cutFit: 0.3, c_marks: true,
   c_wall: 2.4, c_floorT: 2.4, c_lidT: 2.4, c_corner: 10, c_fillet: 2.4, c_inflate: 0, c_split: 0.82, c_joint: 'lap', c_lip: 6, c_jClr: 0.2, c_screws: true, c_screwD: 3, c_boss: 8, c_screwStep: 0, c_bedOn: true, c_jLap: 8, c_autoDepth: true, c_explode: false, c_section: false, c_cuts: '', c_ears: '',
-  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all', cons: [] };
+  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all',
+  busW: 8, busPad: 10, busHole: 0, busShow: false, cons: [] };
 let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
 let view = 'top', tool = 'move', poly = [], keep = null, L = null, group = [], nb = [], ev = null, drawPts = [], mesh = null;
@@ -18,6 +19,8 @@ const gl3d = window.GL3D($('gl'));
 let scene = null, ruler = [], frame = 0;
 const col = (g, l = 55) => g < 0 ? '#59626b' : `hsl(${(g * 137.5) % 360} 65% ${l}%)`;
 const fmt = (x, n = 0) => x.toFixed(n).replace('.', ',');
+/* короткая запись в журнал: он же уходит в отчёт на GitHub */
+const LOG = (tag, msg) => { try { if (window.DIAG) window.DIAG.log(tag, msg); } catch (e) {} };
 
 /* Готовые типоразмеры вырезов: [название, форма, ширина, высота].
    Размеры типовые, по паспорту разъёма; зазор на посадку добавляет «Зазор в вырезах». */
@@ -148,6 +151,7 @@ function recompute() {
   }
   L = Geom.layout(s, poly, keep);
   const baseGroups = () => s.layout === 'factory' ? Geom.factoryGroups(L.cells, L.m, s.pack, s.S, s.P) : Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P, { bms: leadToBms() ? bmsCenter() : null });
+  LOG('раскладка', `${s.S}S${s.P}P · ${s.shape} ${s.pack} · ячеек ${L.cells.length} · ${s.layout}`);
   if (onSide()) {
     const assigned = () => manual && manual.group.length === L.cells.length ? manual.group : baseGroups();
     group = assigned();
@@ -294,6 +298,28 @@ function leadLengths() {
   return a && b ? { minus: Math.hypot(a.x - bm.x, a.y - bm.y), plus: Math.hypot(b.x - bm.x, b.y - bm.y) } : null;
 }
 
+/* медные островки на 2D: те же контуры, что пойдут в PDF/SVG/DXF */
+let busCacheKey = '', busCacheVal = null;
+function busData() {
+  const key = [s.busW, s.busPad, s.busHole, s.strip, L.sig, group.join('')].join('|');
+  if (key !== busCacheKey) {
+    busCacheVal = Geom.stripShapes(L.cells, nb, group, { width: s.busW, pad: s.busPad, hole: s.busHole, mode: s.strip });
+    busCacheKey = key;
+  }
+  return busCacheVal;
+}
+function drawBuses(c, X, Y, bottom, opt) {
+  const d = busData().find(x => x.bottom === bottom);
+  if (!d) return;
+  for (const p of d.pieces) for (const poly of p) {
+    c.beginPath();
+    poly.forEach((q, i) => i ? c.lineTo(X(q.x), Y(q.y)) : c.moveTo(X(q.x), Y(q.y)));
+    c.closePath();
+    c.fillStyle = opt.light ? 'rgba(184,115,51,.30)' : 'rgba(214,138,74,.34)';
+    c.fill();
+    c.strokeStyle = '#8a4a1f'; c.lineWidth = 1.2; c.stroke();
+  }
+}
 /* ---------- 2D ---------- */
 /* проводники B− и B+ от крайних групп к плате BMS */
 function drawLeads(c, X, Y) {
@@ -349,6 +375,7 @@ function drawPack(c, T, face, opt = {}) {
         c.strokeStyle = fill; c.lineWidth = s.d * k * .24; c.stroke();
       }
     });
+    if (s.busShow) drawBuses(c, X, Y, bottom, opt);
     if (leadToBms()) drawLeads(c, X, Y);
   }
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -647,9 +674,13 @@ $('smart').onclick = async () => {
   const used = L.cells.filter((_, i) => start[i] >= 0), mx = used.reduce((v, c) => v + c.x, 0) / used.length, my = used.reduce((v, c) => v + c.y, 0) / used.length;
   const job = { nb, S: s.S, P: s.P, start, alt, pos: L.cells.map(c => ({ x: c.x, y: c.y })), bms: leadToBms() ? bmsCenter() : null, cost: L.cells.map(c => 1 * Math.hypot(c.x - mx, c.y - my) / L.m.px + (onSide() && underBms(c) ? 5000 : 0)) };
   $('smart').disabled = true; $('smart').textContent = 'Считаю…';
+  LOG('отжиг', `старт ${s.S}S${s.P}P, потоков ${navigator.hardwareConcurrency || '?'}`);
   let best, threads = 1;
   try { const p = optimizeParallel(job); threads = pool.length; best = await p; }
-  catch (e) { stopPool(); if (run !== busy) return; threads = 1; best = await optimizeHere(job, run); }
+  catch (e) {
+    LOG('отжиг', 'воркеры недоступны: ' + (e && (e.message || e)) + ' — считаю в один поток');
+    stopPool(); if (run !== busy) return; threads = 1; best = await optimizeHere(job, run);
+  }
   if (run !== busy) return;
   group = best.slice(); manual = { sig: L.sig, group: group.slice() };
   ev = Geom.evaluate(group, s.S, s.P, nb); mesh = null;
@@ -658,6 +689,7 @@ $('smart').onclick = async () => {
   const seriesMin = ev.links.length ? Math.min(...ev.links) : 0, seriesSum = ev.links.reduce((v, n) => v + n, 0);
   const parMax = s.S * s.P * (s.P - 1) / 2;
   say(`Параллельные контакты: ${ev.parEdges}/${parMax} — в среднем ${fmt(2 * ev.parEdges / (s.S * s.P), 1)} из ${s.P - 1} соседей у банки. Серия: минимум ${seriesMin}, всего ${seriesSum}. Потоков: ${threads}, ${fmt((performance.now() - t) / 1000, 1)} с.`);
+  LOG('отжиг', `готово за ${fmt((performance.now() - t) / 1000, 1)} с, потоков ${threads}, параллель ${ev.parEdges}/${parMax}, серия ${seriesMin}/${seriesSum}`);
 };
 
 /* ---------- рулетка ---------- */
@@ -671,11 +703,18 @@ function measureSnap(mx, my) {
   if (corner) return { x: corner.x, y: corner.y, kind: 'угол' };
   const cell = near(L.cells);
   if (cell) return { x: cell.x, y: cell.y, kind: 'банка' };
-  const edges = [poly, bmsOn() ? bmsCorners() : []].flatMap(c => c.map((p, i) => [p, c[(i + 1) % c.length]]));
+  const edges = [].concat.apply([], [poly, bmsOn() ? bmsCorners() : []].map(c => c.map((p, i) => [p, c[(i + 1) % c.length]])));
   const foot = (q, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy))); return { x: a.x + t * dx, y: a.y + t * dy }; };
   const cursor = { x: tf.ix(mx), y: tf.iy(my) };
   // сначала перпендикуляр из первой точки, потом просто точка на стороне
-  if (ruler.length === 1) { const p = near(edges.map(([a, b]) => foot(ruler[0], a, b)).filter((p, i) => Math.hypot(...[foot(cursor, ...edges[i])].flatMap(f => [f.x - cursor.x, f.y - cursor.y])) * tf.k < 12)); if (p) return { ...p, kind: 'перпендикуляр' }; }
+  if (ruler.length === 1) {
+    const perp = edges.map((e, i) => foot(ruler[0], e[0], e[1])).filter((q, i) => {
+      const f = foot(cursor, edges[i][0], edges[i][1]);
+      return Math.hypot(f.x - cursor.x, f.y - cursor.y) * tf.k < 12;
+    });
+    const p = near(perp);
+    if (p) return { ...p, kind: 'перпендикуляр' };
+  }
   const on = near(edges.map(([a, b]) => foot(cursor, a, b)));
   if (on) return { ...on, kind: 'сторона' };
   return { ...cursor, kind: '' };
@@ -915,6 +954,7 @@ async function buildCase() {
   // раскладка могла ждать пересчёта по таймеру: строим по свежей
   if (timer) { clearTimeout(timer); timer = 0; recompute(); }
   caseBusy = true; say('Строю корпус…');
+  LOG('корпус', 'старт построения');
   try {
     const M = await mfInit();
     await new Promise(r => setTimeout(r, 20));
@@ -932,7 +972,12 @@ async function buildCase() {
     caseRes.depth = depth;
     caseRes.ms = Math.round(performance.now() - t0);
     say(`Корпус готов за ${caseRes.ms} мс. Частей для печати: ${caseRes.print.length}. Вырезов: ${parseCuts(s.c_cuts).length}, ушек: ${parseEars(s.c_ears).length}.`);
-  } catch (e) { caseRes = null; say('Ошибка построения корпуса: ' + (e.message || e)); }
+    LOG('корпус', `готов за ${caseRes.ms} мс, частей ${caseRes.print.length}`);
+  } catch (e) {
+    caseRes = null;
+    LOG('корпус', 'ОШИБКА: ' + (e && (e.stack || e.message || e)));
+    say('Ошибка построения корпуса: ' + (e.message || e));
+  }
   caseBusy = false; scene = null; hoverHit = null; stats(); draw();
 }
 function caseScene(bb) {
@@ -1068,7 +1113,7 @@ function renderCuts() {
   const rows = [];
   cuts.forEach((c, i) => {
     const name = c.kind ? CUT_KINDS[c.kind][0] : `${c.shape === 'round' ? 'Ø' : ''}${fmt(c.w)}${c.shape === 'round' ? '' : '×' + fmt(c.h)}`;
-    const where = c.face === 'side' ? `С${c.edge} · ${fmt(c.u ?? 0)} мм · h ${fmt(c.v ?? 0)}`
+    const where = c.face === 'side' ? `С${c.edge} · ${fmt(c.u == null ? 0 : c.u)} мм · h ${fmt(c.v == null ? 0 : c.v)}`
       : `${c.face === 'top' ? 'крышка' : 'дно'} · ${fmt(c.x)}×${fmt(c.y)}`;
     rows.push(`<div><span>В${i + 1} ${name} — ${where}</span><button data-delcut="${c.line}">×</button></div>`);
   });
@@ -1134,12 +1179,97 @@ async function caseExport(ext) {
 $('cxs').onclick = () => caseExport('stl');
 $('cxp').onclick = () => caseExport('step');
 
+/* ---------- медные шины: островки для вырезания ---------- */
+function busData() {
+  return Geom.stripShapes(L.cells, nb, group, { width: s.busW, pad: s.busPad, hole: s.busHole, mode: s.strip });
+}
+function busBox(data) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
+  for (const d of data) for (const p of d.pieces) for (const poly of p) for (const q of poly) {
+    any = true; x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y);
+  }
+  return any ? { x0, y0, x1, y1 } : null;
+}
+function busSVG() {
+  const data = busData(), bb = busBox(data);
+  if (!bb) { say('Шин нет: в группах нет соседних банок.'); return; }
+  const pad = 12, gap = 45, w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
+  const W = w + 2 * pad, H = 2 * (h + 2 * pad) + gap, f = v => v.toFixed(2);
+  const out = ['<?xml version="1.0" encoding="UTF-8"?>',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="0 0 ${f(W)} ${f(H)}">`];
+  data.forEach((d, k) => {
+    if (!d.pieces.length) return;
+    const oy = pad + (k ? h + 2 * pad + gap : 0), paths = [];
+    for (const p of d.pieces) for (const poly of p)
+      paths.push('M' + poly.map(q => `${f(pad + q.x - bb.x0)} ${f(oy + (bb.y1 - q.y))}`).join(' L') + ' Z');
+    out.push(`<g fill="none" stroke="#000000" stroke-width="0.2" stroke-linejoin="round"><path d="${paths.join(' ')}" fill-rule="evenodd"/></g>`);
+    out.push(`<text x="${pad}" y="${f(oy - 4)}" font-family="sans-serif" font-size="4">${d.bottom ? 'Нижняя сторона' : 'Верхняя сторона'}, ширина шины ${s.busW} мм</text>`);
+  });
+  out.push('</svg>');
+  download(base() + '_shiny.svg', out.join('\n'), 'image/svg+xml');
+  say(`SVG шин: ${data.reduce((t, d) => t + d.pieces.length, 0)} островков. Масштаб 1:1, мм.`);
+}
+function busDXF() {
+  const data = busData(), bb = busBox(data);
+  if (!bb) { say('Шин нет: в группах нет соседних банок.'); return; }
+  const pad = 12, gap = 45, w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
+  const out = ['0', 'SECTION', '2', 'ENTITIES'];
+  data.forEach((d, k) => {
+    const oy = pad + (k ? h + 2 * pad + gap : 0);
+    for (const p of d.pieces) for (const poly of p) {
+      out.push('0', 'LWPOLYLINE', '8', d.bottom ? 'BOTTOM' : 'TOP', '90', String(poly.length), '70', '1');
+      for (const q of poly) out.push('10', (pad + q.x - bb.x0).toFixed(3), '20', (oy + (q.y - bb.y0)).toFixed(3));
+    }
+  });
+  out.push('0', 'ENDSEC', '0', 'EOF');
+  download(base() + '_shiny.dxf', out.join('\n'), 'application/dxf');
+  say(`DXF шин: ${data.reduce((t, d) => t + d.pieces.length, 0)} островков. Слои TOP и BOTTOM, мм.`);
+}
+function busPDF() {
+  const data = busData(), bb = busBox(data);
+  if (!bb) { say('Шин нет: в группах нет соседних банок.'); return; }
+  const pad = 12, gap = 45, w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
+  const W = w + 2 * pad, H = 2 * (h + 2 * pad) + gap;
+  const PW = 190, PH = 265;                       // полезное поле A4, мм
+  const nx = Math.max(1, Math.ceil(W / PW)), ny = Math.max(1, Math.ceil(H / PH));
+  const pages = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const q = page(), K = q.K;
+    const X = x => (10 + (x - i * PW)) * K, Y = y => (18 + (y - j * PH)) * K;
+    q.g.save(); q.g.beginPath(); q.g.rect(10 * K, 18 * K, PW * K, PH * K); q.g.clip();
+    for (const d of data) {
+      const oy = pad + (d.bottom ? h + 2 * pad + gap : 0);
+      for (const p of d.pieces) for (const poly of p) {
+        q.g.beginPath();
+        poly.forEach((pt, idx) => {
+          const px = X(pad + pt.x - bb.x0), py = Y(oy + (bb.y1 - pt.y));
+          idx ? q.g.lineTo(px, py) : q.g.moveTo(px, py);
+        });
+        q.g.closePath(); q.g.fillStyle = 'rgba(200,113,55,.25)'; q.g.fill();
+        q.g.strokeStyle = '#7a3f18'; q.g.lineWidth = 1; q.g.stroke();
+      }
+    }
+    q.g.restore();
+    q.g.strokeStyle = '#999'; q.g.setLineDash([8, 8]); q.g.strokeRect(10 * K, 18 * K, PW * K, PH * K); q.g.setLineDash([]);
+    q.text(`Шаблон медных шин 1:1, лист ${i + 1}×${j + 1} из ${nx}×${ny}. Ширина ${s.busW} мм.`, 10, 8, 3.5);
+    q.g.fillStyle = '#000'; q.g.fillRect(10 * K, 12 * K, 100 * K, .5 * K); q.g.fillRect(10 * K, 10 * K, .5 * K, 4 * K); q.g.fillRect(110 * K, 10 * K, .5 * K, 4 * K);
+    q.text('контрольный отрезок 100 мм', 114, 13.5, 3);
+    pages.push(q.c);
+  }
+  download(base() + '_shiny.pdf', pdf(pages));
+  say(`PDF шин готов, страниц: ${pages.length}. Печатать в масштабе 100%.`);
+}
+$('busSvg').onclick = busSVG;
+$('busDxf').onclick = busDXF;
+$('busPdf').onclick = busPDF;
+
 /* ---------- файлы ---------- */
 function download(name, data, type = 'application/octet-stream') {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  LOG('файл', `скачивается ${name} (${data && data.size != null ? data.size : data && data.length} б)`);
 }
 const base = () => `${s.S}S${s.P}P_${s.preset === 'custom' ? s.d : s.preset}`;
 const say = t => $('msg').textContent = t;
@@ -1165,7 +1295,7 @@ $('xz').onclick = () => {
   const cells = holderCells(), parts = Geom.tiles(cells, L.m, s.bx, s.by), files = [];
   let over = false;
   parts.forEach((ids, i) => {
-    const M = Geom.holderMesh(cells, s, ids), b = Geom.bbox(M.tri.flat().map(p => ({ x: p[0], y: p[1] })));
+    const M = Geom.holderMesh(cells, s, ids), b = Geom.bbox([].concat.apply([], M.tri).map(p => ({ x: p[0], y: p[1] })));
     const w = b.x1 - b.x0, h = b.y1 - b.y0;
     if (!((w <= s.bx && h <= s.by) || (w <= s.by && h <= s.bx))) over = true;
     files.push([`bottom_part${i + 1}.stl`, Geom.stl(M.tri)], [`top_part${i + 1}.stl`, Geom.stl(M.tri, true)]);
@@ -1259,6 +1389,14 @@ $('file').onchange = async e => {
 new ResizeObserver(() => draw()).observe($('wrap'));
 /* крюк для отладки из консоли и автотестов */
 window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get case() { return caseRes; }, get scene() { return scene; } };
-renderCuts();
-recompute();
+$('diag').onclick = () => { LOG('журнал', 'открыт вручную'); window.DIAG ? window.DIAG.show('Журнал приложения') : say('Журнал недоступен.'); };
+try {
+  renderCuts();
+  recompute();
+  window.APP_READY = true;
+  LOG('старт', 'интерфейс готов');
+} catch (e) {
+  LOG('старт', 'ОШИБКА: ' + (e && (e.stack || e.message || e)));
+  if (window.DIAG) window.DIAG.fail('Ошибка запуска: ' + (e && e.message));
+}
 })();
