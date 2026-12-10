@@ -209,6 +209,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <details open><summary>Компоновка и холдер</summary>
 <label>Способ<select id="pack"><option value="hex">соты</option><option value="grid">сетка</option><option value="holder">готовые холдеры</option></select></label>
 <label>Раскладка групп<select id="layout"><option value="smart">умная (контакты)</option><option value="factory">заводская (столбцы)</option></select></label>
+<label>Разрывать группы<input type="checkbox" id="allowSplit"></label>
+<div style="color:var(--dim);font-size:12px">По умолчанию группа — это связный кусок банок. Галочка разрешает разрывы (например, если так удобнее развести ленту).</div>
 <div data-pack="holder"><label>Модуль холдера X, мм<input type="number" id="hx" step="0.1"></label><label>Модуль холдера Y, мм<input type="number" id="hy" step="0.1"></label></div>
 <label>Стенка кольца, мм<input type="number" id="wall" step="0.1" min="0.4"></label>
 <div data-pack="free"><label>Доп. зазор банок, мм<input type="number" id="gap" step="0.5" min="0"></label>
@@ -279,7 +281,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <textarea id="c_cuts" style="height:70px"></textarea>
 <div style="color:var(--dim);font-size:12px">Ушки крепления, по строке: <code>сторона сдвиг</code> (пусто — по центру), например <code>1 80</code>.</div>
 <textarea id="c_ears" style="height:44px"></textarea>
-<div class="btns"><button id="cBuild">Построить корпус</button></div>
+<div class="btns"><button id="cBuild">Построить корпус</button><button id="cFit">Минимизировать корпус</button></div>
+<div style="color:var(--dim);font-size:12px">«Минимизировать» подгоняет размер контура под текущие S и P и положение BMS, сохраняя форму (прямоугольник, треугольник, контур).</div>
 <label>Разнести части<input type="checkbox" id="c_explode"></label>
 <label>Разрез<input type="checkbox" id="c_section"></label>
 </details>
@@ -9389,7 +9392,7 @@ const $ = id => document.getElementById(id);
 const PRESETS = { '18650': [18.5, 65.2, 3, 15, 47], '21700': [21.2, 70.5, 5, 15, 70], '26650': [26.5, 65.5, 5, 20, 95], '32700': [32.3, 70.5, 6, 18, 145], '4680': [46.2, 80.5, 25, 50, 355] };
 const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15, mass: 70, vnom: 3.6, vmax: 4.2, load: 60,
   shape: 'rect', cw: 300, ch: 200, tb: 450, th: 300, ta: 380, pts: '0 0\n420 0\n420 120\n260 260\n0 180', depth: 95, clear: 3,
-  pack: 'hex', layout: 'smart', hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
+  pack: 'hex', layout: 'smart', allowSplit: false, hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
   c_profile: 'hailong', c_taper: 1.4, c_tilt: 22, c_tiltAxis: 'x', c_cutFit: 0.3, c_marks: true,
   c_wall: 2.4, c_floorT: 2.4, c_lidT: 2.4, c_corner: 10, c_fillet: 2.4, c_inflate: 0, c_split: 0.82, c_joint: 'lap', c_lip: 6, c_jClr: 0.2, c_screws: true, c_screwD: 3, c_boss: 8, c_screwStep: 0, c_bedOn: true, c_jLap: 8, c_autoDepth: true, c_explode: false, c_section: false, c_cuts: '', c_ears: '',
   bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsNeg: 'left', leadMinus: null, leadBal: null, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all',
@@ -9603,7 +9606,7 @@ function recompute() {
   nb = Geom.neighbours(L.cells, L.m, s.pack);
   const sig = L.cells.map(c => c.x.toFixed(0) + ':' + c.y.toFixed(0)).join('|') + '/' + s.S + '/' + s.P + '/' + s.layout;
   if (manual && manual.sig === sig) group = manual.group.slice();
-  else { manual = null; group = baseGroups(); }
+  else { manual = null; group = orientGroups(baseGroups()); }
   L.sig = sig;
   // плата к минусу сборки: переставляем при смене раскладки (если не таскали руками)
   if (s.contactsToBms && bmsOn() && !bmsManual && bmsPlacedFor !== sig) {
@@ -9663,7 +9666,9 @@ function stats() {
   if (have >= need) {
     const list = a => a.map(g => g + 1).join(', ');
     if (ev.wrong.length) add(`В группах не ${s.P} банок: ${list(ev.wrong)}.`, 'e');
-    if (ev.broken.length) add(`Группы разорваны (банки не соседние): ${list(ev.broken)}.`, 'e');
+    if (ev.broken.length) add(s.allowSplit
+      ? `Группы разорваны (банки не соседние): ${list(ev.broken)}. Разрывы разрешены галочкой.`
+      : `Группы разорваны (банки не соседние): ${list(ev.broken)}. Включите «Разрывать группы» в «Компоновке» или нажмите «Умная расстановка».`, 'e');
     const no = ev.links.map((n, i) => n ? -1 : i).filter(i => i >= 0);
     if (no.length) add(`Нет прямого контакта между группами: ${no.map(i => (i + 1) + '→' + (i + 2)).join(', ')}. Нужна перемычка проводом.`, 'e');
     const weak = ev.links.map((n, i) => n && n < Math.ceil(s.P / 2) ? i : -1).filter(i => i >= 0);
@@ -10137,8 +10142,15 @@ $('smart').onclick = async () => {
     stopPool(); if (run !== busy) return; threads = 1; best = await optimizeHere(job, run);
   }
   if (run !== busy) return;
-  group = best.slice(); manual = { sig: L.sig, group: group.slice() };
-  ev = Geom.evaluate(group, s.S, s.P, nb); mesh = null;
+  const prev = group.slice();
+  let cand = orientGroups(best.slice());
+  let ev2 = Geom.evaluate(cand, s.S, s.P, nb);
+  if (!s.allowSplit && ev2.broken.length) {
+    cand = prev; ev2 = Geom.evaluate(cand, s.S, s.P, nb);
+    say('Умная расстановка не нашла связной раскладки — включите «Разрывать группы» или смените форму.');
+  }
+  group = cand; manual = { sig: L.sig, group: group.slice() };
+  ev = ev2; mesh = null;
   $('smart').disabled = false; $('smart').textContent = 'Умная расстановка';
   stats(); draw(); persist();
   const seriesMin = ev.links.length ? Math.min(...ev.links) : 0, seriesSum = ev.links.reduce((v, n) => v + n, 0);
@@ -10243,8 +10255,17 @@ cv.addEventListener('pointerdown', e => {
     const i = L.cells.findIndex(c => Math.hypot(c.x - x, c.y - y) < s.d / 2);
     if (i >= 0) {
       const g = Math.max(0, Math.min(s.S, +$('pg').value || 0)) - 1;
-      group[i] = g; manual = { sig: L.sig, group: group.slice() };
-      ev = Geom.evaluate(group, s.S, s.P, nb); mesh = null; stats(); draw(); persist(); drag = null;
+      const before = new Set(ev ? ev.broken : []);
+      const old = group[i];
+      group[i] = g;
+      const e2 = Geom.evaluate(group, s.S, s.P, nb);
+      if (!s.allowSplit && e2.broken.some(k => !before.has(k))) {
+        group[i] = old;
+        say('Группа разорвётся на несвязанные куски. Включите «Разрывать группы», если так нужно.');
+        drag = null; return;
+      }
+      manual = { sig: L.sig, group: group.slice() };
+      ev = e2; mesh = null; stats(); draw(); persist(); drag = null;
     }
   } else if (bmsOn() && bmsHit(x, y)) {
     drag = { type: 'bms', dx: x - s.bmsX, dy: y - s.bmsY };
@@ -10414,6 +10435,108 @@ function caseBms() {
   if (!onCells() || !s.c_bmsMount || s.bmsX == null) return null;
   return { on: true, face: s.bmsPos === 'bottom' ? 'bottom' : 'top', cx: s.bmsX + s.bl / 2, cy: s.bmsY + s.bw / 2,
     w: s.bl, h: s.bw, ang: s.bang, stand: s.bmsStand, screwD: s.c_screwD };
+}
+/* Развернуть нумерацию групп, если так минус окажется ближе к B−/C− платы.
+   Серия от этого не меняется: цепочку просто читают с другого конца. */
+function orientGroups(g) {
+  if (!g.length || s.S < 2) return g;
+  const pads = bmsPads();
+  if (!pads || !pads.minus) return g;
+  const cen = t => {
+    let n = 0, x = 0, y = 0;
+    g.forEach((v, i) => { if (v === t) { n++; x += L.cells[i].x; y += L.cells[i].y; } });
+    return n ? { x: x / n, y: y / n } : null;
+  };
+  const a = cen(0), b = cen(s.S - 1);
+  if (!a || !b) return g;
+  const d1 = Math.hypot(a.x - pads.minus.x, a.y - pads.minus.y) + Math.hypot(b.x - pads.plus.x, b.y - pads.plus.y);
+  const d2 = Math.hypot(b.x - pads.minus.x, b.y - pads.minus.y) + Math.hypot(a.x - pads.plus.x, a.y - pads.plus.y);
+  return d2 < d1 - 1 ? g.map(v => (v < 0 ? -1 : s.S - 1 - v)) : g;
+}
+/* Минимизировать корпус: подгоняем контур под занятые банки + BMS,
+   сохраняя форму (равномерный масштаб относительно центра контура). */
+function fitCase() {
+  if (!L || !group.length) { say('Сначала поставьте банки.'); return; }
+  const need = s.S * s.P;
+  const base = outline();
+  const bb = Geom.bbox(base);
+  const w0 = bb.x1 - bb.x0, h0 = bb.y1 - bb.y0;
+  if (w0 < 1 || h0 < 1) return;
+  const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+  const pad = s.d / 2 + s.fit + s.clear;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  L.cells.forEach((c, i) => { if (group[i] >= 0) { add(c.x - pad, c.y - pad); add(c.x + pad, c.y + pad); } });
+  if (bmsOn() && s.bmsX != null) for (const p of bmsCorners()) add(p.x, p.y);
+  if (!isFinite(x0)) return;
+  const old = { cw: s.cw, ch: s.ch, tb: s.tb, th: s.th, ta: s.ta, pts: s.pts, bmsX: s.bmsX, bmsY: s.bmsY };
+  const applyK = (kx, ky) => {
+    if (s.shape === 'rect') { s.cw = Math.max(20, Math.round(old.cw * kx)); s.ch = Math.max(20, Math.round(old.ch * ky)); }
+    else if (s.shape === 'tri') { s.tb = Math.max(30, Math.round(old.tb * kx)); s.th = Math.max(30, Math.round(old.th * ky)); s.ta = Math.max(30, Math.round(old.ta * kx)); }
+    else s.pts = ptsText(base.map(p => ({ x: p.x * kx, y: p.y * ky })));
+    // контур масштабируется от начала координат — плата тоже
+    if (old.bmsX != null) { s.bmsX = Math.round(old.bmsX * kx); s.bmsY = Math.round(old.bmsY * ky); }
+  };
+  const bmsIn = P => {
+    if (!bmsOn() || s.bmsX == null) return true;
+    const c = bmsCorners();
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
+      const u = .002 + .996 * i / 6, v = .002 + .996 * j / 6;
+      const p = { x: c[0].x + (c[1].x - c[0].x) * u + (c[3].x - c[0].x) * v, y: c[0].y + (c[1].y - c[0].y) * u + (c[3].y - c[0].y) * v };
+      if (!Geom.inPoly(p, P)) return false;
+    }
+    return true;
+  };
+  const fits = (kx, ky) => {
+    applyK(kx, ky);
+    const P = outline();
+    const n = Geom.layout(s, P, null).cells.length, okb = bmsIn(P);
+    LOG('подгонка', `x ${kx.toFixed(3)} y ${ky.toFixed(3)} · банок ${n} из ${need} · BMS ${okb ? 'внутри' : 'снаружи'}`);
+    return n >= need && okb;
+  };
+  // минимальный равномерный масштаб, при котором ещё влезают S·P банок и BMS:
+  // контур уменьшается, пока раскладка не перестанет вмещать нужное число банок;
+  // плату при этом подталкиваем внутрь, чтобы она не вылезала за край
+  const clampBms = P => {
+    if (!bmsOn() || s.bmsX == null) return true;
+    if (bmsIn(P)) return true;
+    const ox = s.bmsX, oy = s.bmsY;
+    for (let r = 5; r <= 160; r += 5) {
+      for (let a = 0; a < 16; a++) {
+        const t = a / 16 * Math.PI * 2;
+        s.bmsX = Math.round(ox + r * Math.cos(t)); s.bmsY = Math.round(oy + r * Math.sin(t));
+        if (bmsIn(P)) return true;
+      }
+    }
+    s.bmsX = ox; s.bmsY = oy;
+    return false;
+  };
+  const fitsK = kk => {
+    applyK(kk, kk);
+    const P = outline();
+    if (!clampBms(P)) return false;
+    // считаем так же, как в recompute: плата «в плоскости» и «сбоку» вырезает место
+    let keep2 = s.bmsPos === 'plane' ? { x: s.bmsX, y: s.bmsY, w: s.bl, h: s.bw, a: s.bang } : null;
+    let L2 = Geom.layout(s, P, keep2);
+    if (onSide() && L2.cells.some(c => underBms(c))) {
+      L2 = Geom.layout(s, P, { x: s.bmsX, y: s.bmsY, w: s.bl, h: s.bt, a: s.bang });
+    }
+    return L2.cells.length >= need;
+  };
+  let lo = 0.1, hi = 1;
+  if (!fitsK(hi)) { // даже текущий не вмещает (например, BMS снаружи) — растим
+    for (let i = 0; i < 30 && !fitsK(hi) && hi < 3; i++) hi *= 1.05;
+    lo = hi / 1.05;
+  } else {
+    for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (fitsK(m)) hi = m; else lo = m; }
+  }
+  if (!fitsK(hi)) { applyK(1, 1); recompute(); say('Не удалось подогнать: BMS не помещается в контур или банок слишком много для этой формы.'); return; }
+  applyK(hi, hi); clampBms(outline());
+  manual = null;
+  recompute();
+  const nb2 = Geom.bbox(outline());
+  LOG('корпус', `подогнан до ${fmt(nb2.x1 - nb2.x0)}×${fmt(nb2.y1 - nb2.y0)} мм (${Math.round(hi * 100)}%)`);
+  say(`Корпус подогнан: ${fmt(nb2.x1 - nb2.x0)} × ${fmt(nb2.y1 - nb2.y0)} мм.`);
 }
 async function buildCase() {
   if (caseBusy || !L) return;
@@ -10683,6 +10806,7 @@ function setCaseTool(t) {
 }
 document.querySelectorAll('[data-casetool]').forEach(b => b.onclick = () => setCaseTool(b.dataset.casetool));
 $('cBuild').onclick = async () => { await buildCase(); if (view !== 'case') setView('case'); };
+$('cFit').onclick = () => fitCase();
 $('cutKind').innerHTML = Object.entries(CUT_KINDS).map(([id, k]) => `<option value="${id}">${k[0]}</option>`).join('');
 $('cutAdd').onclick = () => {
   const hit = pickHit || { face: 'side', edge: 1, u: caseRes && caseRes.info.sides[0] ? caseRes.info.sides[0].L / 2 : 100, v: 40 };
@@ -10910,7 +11034,7 @@ $('file').onchange = async e => {
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe($('wrap'));
 else addEventListener('resize', () => draw());
 /* крюк для отладки из консоли и автотестов */
-window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get tf() { return tf; }, get case() { return caseRes; }, get scene() { return scene; } };
+window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get tf() { return tf; }, get L() { return L; }, get group() { return group; }, get nb() { return nb; }, get case() { return caseRes; }, get scene() { return scene; } };
 $('diag').onclick = () => { LOG('журнал', 'открыт вручную'); window.DIAG ? window.DIAG.show('Журнал приложения') : say('Журнал недоступен.'); };
 $('bmsToMinus').onclick = () => {
   if (!bmsOn()) { say('BMS не учитывается.'); return; }

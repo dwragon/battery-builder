@@ -209,6 +209,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <details open><summary>Компоновка и холдер</summary>
 <label>Способ<select id="pack"><option value="hex">соты</option><option value="grid">сетка</option><option value="holder">готовые холдеры</option></select></label>
 <label>Раскладка групп<select id="layout"><option value="smart">умная (контакты)</option><option value="factory">заводская (столбцы)</option></select></label>
+<label>Разрывать группы<input type="checkbox" id="allowSplit"></label>
+<div style="color:var(--dim);font-size:12px">По умолчанию группа — это связный кусок банок. Галочка разрешает разрывы (например, если так удобнее развести ленту).</div>
 <div data-pack="holder"><label>Модуль холдера X, мм<input type="number" id="hx" step="0.1"></label><label>Модуль холдера Y, мм<input type="number" id="hy" step="0.1"></label></div>
 <label>Стенка кольца, мм<input type="number" id="wall" step="0.1" min="0.4"></label>
 <div data-pack="free"><label>Доп. зазор банок, мм<input type="number" id="gap" step="0.5" min="0"></label>
@@ -279,7 +281,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <textarea id="c_cuts" style="height:70px"></textarea>
 <div style="color:var(--dim);font-size:12px">Ушки крепления, по строке: <code>сторона сдвиг</code> (пусто — по центру), например <code>1 80</code>.</div>
 <textarea id="c_ears" style="height:44px"></textarea>
-<div class="btns"><button id="cBuild">Построить корпус</button></div>
+<div class="btns"><button id="cBuild">Построить корпус</button><button id="cFit">Минимизировать корпус</button></div>
+<div style="color:var(--dim);font-size:12px">«Минимизировать» подгоняет размер контура под текущие S и P и положение BMS, сохраняя форму (прямоугольник, треугольник, контур).</div>
 <label>Разнести части<input type="checkbox" id="c_explode"></label>
 <label>Разрез<input type="checkbox" id="c_section"></label>
 </details>
