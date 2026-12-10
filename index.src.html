@@ -65,6 +65,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 </details>
 <details open><summary>Компоновка и холдер</summary>
 <label>Способ<select id="pack"><option value="hex">соты</option><option value="grid">сетка</option><option value="holder">готовые холдеры</option></select></label>
+<label>Раскладка групп<select id="layout"><option value="smart">умная (контакты)</option><option value="factory">заводская (столбцы)</option></select></label>
 <div data-pack="holder"><label>Модуль холдера X, мм<input type="number" id="hx" step="0.1"></label><label>Модуль холдера Y, мм<input type="number" id="hy" step="0.1"></label></div>
 <label>Стенка кольца, мм<input type="number" id="wall" step="0.1" min="0.4"></label>
 <div data-pack="free"><label>Доп. зазор банок, мм<input type="number" id="gap" step="0.5" min="0"></label>
@@ -90,6 +91,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <div style="color:var(--dim);font-size:12px">Плата над торцами банок: снизу сплошной изоляционный лист (электрокартон, EVA), между ним и платой — стойки. «Стойки в корпусе» печатает четыре стойки под винты М3 в дне или крышке.</div>
 </div>
 <div class="btns"><button id="brot">Повернуть BMS на 90°</button></div>
+<label>Контакты к BMS<input type="checkbox" id="contactsToBms"></label>
+<div style="color:var(--dim);font-size:12px">Выводы B− и B+ сводятся к плате, а не на разные концы сборки: раскладка подбирается так, чтобы первая и последняя группы стояли у BMS, и на виде рисуются проводники до платы.</div>
 </details>
 <details open id="casePanel"><summary>Корпус (3D-печать)</summary>
 <div style="color:var(--dim);font-size:12px">Оболочка строится по контуру из раздела «Корпус (внутри)». Нажмите «Построить корпус» и откройте вид «Корпус»: клик по стенке ставит вырез или ушко.</div>

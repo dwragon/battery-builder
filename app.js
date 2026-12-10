@@ -3,10 +3,10 @@ const $ = id => document.getElementById(id);
 const PRESETS = { '18650': [18.5, 65.2, 3, 15, 47], '21700': [21.2, 70.5, 5, 15, 70], '26650': [26.5, 65.5, 5, 20, 95], '32700': [32.3, 70.5, 6, 18, 145], '4680': [46.2, 80.5, 25, 50, 355] };
 const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15, mass: 70, vnom: 3.6, vmax: 4.2, load: 60,
   shape: 'rect', cw: 300, ch: 200, tb: 450, th: 300, ta: 380, pts: '0 0\n420 0\n420 120\n260 260\n0 180', depth: 95, clear: 3,
-  pack: 'hex', hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
+  pack: 'hex', layout: 'smart', hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
   c_profile: 'hailong', c_taper: 1.4, c_tilt: 22, c_tiltAxis: 'x', c_cutFit: 0.3, c_marks: true,
   c_wall: 2.4, c_floorT: 2.4, c_lidT: 2.4, c_corner: 10, c_fillet: 2.4, c_inflate: 0, c_split: 0.82, c_joint: 'lap', c_lip: 6, c_jClr: 0.2, c_screws: true, c_screwD: 3, c_boss: 8, c_screwStep: 0, c_bedOn: true, c_jLap: 8, c_autoDepth: true, c_explode: false, c_section: false, c_cuts: '', c_ears: '',
-  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, stripT: 0.3, strip: 'all', cons: [] };
+  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all', cons: [] };
 let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
 let view = 'top', tool = 'move', poly = [], keep = null, L = null, group = [], nb = [], ev = null, drawPts = [], mesh = null;
@@ -51,6 +51,13 @@ const bmsOn = () => s.bmsPos !== 'none';
 const onCells = () => s.bmsPos === 'top' || s.bmsPos === 'bottom';
 const onSide = () => s.bmsPos === 'side';
 const foot = () => [s.bl, onSide() ? s.bt : s.bw];
+/* центр платы BMS в координатах контура — к нему сводятся выводы */
+function bmsCenter() {
+  if (!bmsOn() || s.bmsX == null) return null;
+  return { x: s.bmsX + s.bl / 2, y: s.bmsY + foot()[1] / 2 };
+}
+/* выводы к BMS включены и есть куда их вести */
+function leadToBms() { return s.contactsToBms && !!bmsCenter(); }
 function bmsCorners() {
   const [fl, fw] = foot(), a = s.bang * Math.PI / 180, cx = s.bmsX + fl / 2, cy = s.bmsY + fw / 2;
   return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ x: cx + i * fl / 2 * Math.cos(a) - j * fw / 2 * Math.sin(a), y: cy + i * fl / 2 * Math.sin(a) + j * fw / 2 * Math.cos(a) }));
@@ -140,8 +147,9 @@ function recompute() {
     if (s.bmsPos === 'plane') keep = { x: s.bmsX, y: s.bmsY, w: s.bl, h: s.bw, a: s.bang };
   }
   L = Geom.layout(s, poly, keep);
+  const baseGroups = () => s.layout === 'factory' ? Geom.factoryGroups(L.cells, L.m, s.pack, s.S, s.P) : Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P, { bms: leadToBms() ? bmsCenter() : null });
   if (onSide()) {
-    const assigned = () => manual && manual.group.length === L.cells.length ? manual.group : Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P);
+    const assigned = () => manual && manual.group.length === L.cells.length ? manual.group : baseGroups();
     group = assigned();
     if (snapNeeded) { const u = usedCells(), b = Geom.bbox(u.length ? u : poly); snapSide((b.x0 + b.x1) / 2, b.y0 - L.m.ro - s.bt); }
     if (L.cells.some((c, i) => group[i] >= 0 && underBms(c))) {
@@ -150,9 +158,9 @@ function recompute() {
     }
   }
   nb = Geom.neighbours(L.cells, L.m, s.pack);
-  const sig = L.cells.map(c => c.x.toFixed(0) + ':' + c.y.toFixed(0)).join('|') + '/' + s.S + '/' + s.P;
+  const sig = L.cells.map(c => c.x.toFixed(0) + ':' + c.y.toFixed(0)).join('|') + '/' + s.S + '/' + s.P + '/' + s.layout;
   if (manual && manual.sig === sig) group = manual.group.slice();
-  else { manual = null; group = Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P); }
+  else { manual = null; group = baseGroups(); }
   L.sig = sig;
   ev = Geom.evaluate(group, s.S, s.P, nb);
   mesh = null;
@@ -227,7 +235,19 @@ function stats() {
   if (s.pack === 'holder' && Math.min(s.hx, s.hy) < s.d + 2 * s.fit + s.wall) add('Модуль холдера мал для такой банки и стенки: кольца пересекают соседние места.', 'e');
   if (s.wall < 0.8) add('Стенка тоньше 0,8 мм: при сопле 0,4 мм это один проход, деталь будет хрупкой.');
   if (L.m.px - s.d < 1) add(`Между банками всего ${fmt(L.m.px - s.d, 2)} мм. При повреждении термоусадки корпуса банок (это минус) могут замкнуться.`);
+  // выводы: либо B− и B+ рядом, либо оба у платы BMS
+  const bbD = bbDistance();
+  const leads = leadToBms() ? leadLengths() : null;
+  if (have >= need && leads) {
+    const worst = Math.max(leads.minus, leads.plus);
+    if (worst > L.m.px * 3) add(`Выводы до BMS длинные (B− ${fmt(leads.minus)} мм, B+ ${fmt(leads.plus)} мм): придвиньте плату ближе к краю или смените раскладку.`);
+    else add(`Выводы к BMS короткие: B− ${fmt(leads.minus)} мм, B+ ${fmt(leads.plus)} мм.`, 'ok');
+  } else if (bbD != null && have >= need) {
+    if (bbD > L.m.px * 2.5) add(`B− и B+ разнесены на ≈${fmt(bbD)} мм — силовой провод пойдёт через всю сборку. Развёрните раскладку или переставьте группы вручную.`);
+    else add(`B− и B+ рядом (≈${fmt(bbD)} мм) — силовой провод короткий.`, 'ok');
+  }
   $('warn').innerHTML = W.join('');
+  const pieces = stripPiecesCount();
   const rows = [
     ['Конфигурация', `${s.S}S${s.P}P, ${need} шт.`],
     ['Напряжение ном. / макс.', `${fmt(s.S * s.vnom, 1)} / ${fmt(s.S * s.vmax, 1)} В`],
@@ -238,13 +258,63 @@ function stats() {
     ['Габарит сборки', d ? `${fmt(d.w)} × ${fmt(d.h)} мм` : '—'],
     ['Толщина сборки', d ? `≈${fmt(d.t, 1)} мм` : '—'],
     ['Шаг банок', s.pack === 'holder' ? `${s.hx} × ${s.hy} мм` : `${fmt(L.m.px, 2)} мм`],
-    ['Лента (обе стороны)', `≈${fmt(stripLength() / 1000, 2)} м`],
-    ['B− / B+', `гр. 1 сверху / гр. ${s.S} ${s.S % 2 ? 'снизу' : 'сверху'}`],
+    ['Лента (обе стороны)', `≈${fmt(stripLength() / 1000, 2)} м, ${pieces} кусков`],
+    ['B− / B+', `гр. 1 сверху / гр. ${s.S} ${s.S % 2 ? 'снизу' : 'сверху'}` + (bbD != null ? `, ≈${fmt(bbD)} мм` : '')],
+    ...(leads ? [['Выводы до BMS', `B− ${fmt(leads.minus)} мм · B+ ${fmt(leads.plus)} мм`]] : []),
   ];
   $('stats').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
 }
 
+/* расстояние между центрами B− (группа 1) и B+ (группа S) */
+function bbDistance() {
+  const cen = g => {
+    let n = 0, x = 0, y = 0;
+    group.forEach((v, i) => { if (v === g) { n++; x += L.cells[i].x; y += L.cells[i].y; } });
+    return n ? { x: x / n, y: y / n } : null;
+  };
+  const a = cen(0), b = cen(s.S - 1);
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
+}
+/* сколько отдельных кусков ленты (по обеим сторонам) */
+function stripPiecesCount() {
+  let n = 0;
+  for (const bottom of [false, true]) n += Geom.stripPieces(L.cells, nb, group, bottom, s.strip).length;
+  return n;
+}
+/* длины выводов от крайних групп до платы BMS */
+function leadLengths() {
+  const bm = bmsCenter();
+  if (!bm) return null;
+  const cen = g => {
+    let n = 0, x = 0, y = 0;
+    group.forEach((v, i) => { if (v === g) { n++; x += L.cells[i].x; y += L.cells[i].y; } });
+    return n ? { x: x / n, y: y / n } : null;
+  };
+  const a = cen(0), b = cen(s.S - 1);
+  return a && b ? { minus: Math.hypot(a.x - bm.x, a.y - bm.y), plus: Math.hypot(b.x - bm.x, b.y - bm.y) } : null;
+}
+
 /* ---------- 2D ---------- */
+/* проводники B− и B+ от крайних групп к плате BMS */
+function drawLeads(c, X, Y) {
+  const bm = bmsCenter();
+  if (!bm) return;
+  const centroid = g => {
+    let n = 0, x = 0, y = 0;
+    group.forEach((v, i) => { if (v === g) { n++; x += L.cells[i].x; y += L.cells[i].y; } });
+    return n ? { x: x / n, y: y / n } : null;
+  };
+  const one = (from, text, color) => {
+    if (!from) return;
+    c.setLineDash([7, 5]); c.lineWidth = 3; c.strokeStyle = color;
+    c.beginPath(); c.moveTo(X(from.x), Y(from.y)); c.lineTo(X(bm.x), Y(bm.y)); c.stroke();
+    c.setLineDash([]);
+    const d = Math.hypot(from.x - bm.x, from.y - bm.y);
+    label(`${text} ${fmt(d)} мм`, (X(from.x) + X(bm.x)) / 2, (Y(from.y) + Y(bm.y)) / 2 - 14);
+  };
+  one(centroid(0), 'B−', '#c0392b');
+  one(centroid(s.S - 1), 'B+', '#2c3e9b');
+}
 function drawBms(c, T, face) {
   const here = s.bmsPos === 'plane' || onSide() || (s.bmsPos === 'top') === (face !== 'bot');
   c.beginPath(); bmsCorners().forEach((p, i) => i ? c.lineTo(T.X(p.x), T.Y(p.y)) : c.moveTo(T.X(p.x), T.Y(p.y))); c.closePath();
@@ -268,12 +338,18 @@ function drawPack(c, T, face, opt = {}) {
   });
   if (!opt.template) {
     c.lineCap = 'round';
-    for (const [i, j] of Geom.strips(L.cells, nb, group, bottom, s.strip)) {
-      const p = L.cells[i], q = L.cells[j];
-      c.strokeStyle = '#555'; c.lineWidth = s.d * k * .24 + 1.5;
-      c.beginPath(); c.moveTo(X(p.x), Y(p.y)); c.lineTo(X(q.x), Y(q.y)); c.stroke();
-      c.strokeStyle = '#dde1e5'; c.lineWidth = s.d * k * .24; c.stroke();
-    }
+    // каждый кусок ленты — отдельным цветом, чтобы видеть цельные ленты, а не «забор»
+    const PAL = ['#cfd5db', '#e0b98d', '#9ec9a6', '#a8b8dd', '#e2cf8b', '#c8a6cf', '#93cdc9', '#dcb0b0'];
+    Geom.stripPieces(L.cells, nb, group, bottom, s.strip).forEach((edges, pi) => {
+      const fill = opt.light ? PAL[pi % PAL.length] : PAL[pi % PAL.length];
+      for (const [i, j] of edges) {
+        const p = L.cells[i], q = L.cells[j];
+        c.strokeStyle = '#4a5158'; c.lineWidth = s.d * k * .24 + 1.5;
+        c.beginPath(); c.moveTo(X(p.x), Y(p.y)); c.lineTo(X(q.x), Y(q.y)); c.stroke();
+        c.strokeStyle = fill; c.lineWidth = s.d * k * .24; c.stroke();
+      }
+    });
+    if (leadToBms()) drawLeads(c, X, Y);
   }
   c.textAlign = 'center'; c.textBaseline = 'middle';
   L.cells.forEach((cell, i) => {
@@ -525,7 +601,7 @@ $('dend').onclick = () => finishDraw();
 let pool = null;
 function makePool() {
   const code = 'var window=self;\n' + $('s-libs').textContent + '\n;\n' + $('s-geom').textContent +
-    '\nonmessage=e=>{const m=e.data,o=self.Geom.optimizer(m.nb,m.S,m.P,m.start,m.seed,m.cost);o.run(m.iters,m.t0,m.t1);postMessage({best:o.best(),score:o.score()})};';
+    '\nonmessage=e=>{const m=e.data,o=self.Geom.optimizer(m.nb,m.S,m.P,m.start,m.seed,m.cost,{pos:m.pos,bms:m.bms});o.run(m.iters,m.t0,m.t1);postMessage({best:o.best(),score:o.score()})};';
   const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   return Array.from({ length: Math.max(1, Math.min(16, (navigator.hardwareConcurrency || 4) - 1)) }, () => new Worker(url));
 }
@@ -538,10 +614,15 @@ async function optimizeParallel(job) {
   // второй: холодная доводка лучшей (подтягивает серию)
   for (const [pass, t0, t1, iters] of [[0, 100, .3, 1500000], [1, 5, .2, 600000]]) {
     const start = pass ? best.best : job.start;
-    // первый проход — не меньше 8 независимых попыток, второй — пара доводок лучшей
+    // первый проход — не меньше 8 независимых попыток, половина стартует с альтернативной раскладки
     const count = pass ? Math.min(4, Math.max(1, pool.length)) : Math.max(8, pool.length), res = [];
     let next = 0;
-    await Promise.all(pool.map(async w => { while (next < count) { const i = next++; res.push(await ask(w, { ...job, start, seed: 1 + i + pass * 100, iters, t0, t1 })); } }));
+    await Promise.all(pool.map(async w => {
+      while (next < count) {
+        const i = next++, st = (job.alt && (i & 1)) ? job.alt : start;
+        res.push(await ask(w, { ...job, start: st, seed: 1 + i + pass * 100, iters, t0, t1 }));
+      }
+    }));
     for (const r of res) if (r.score > best.score) best = r;
   }
   stopPool();
@@ -550,7 +631,7 @@ async function optimizeParallel(job) {
 async function optimizeHere(job, run) {
   let best = job.start, score = -Infinity;
   for (let r = 0; r < 4 && run === busy; r++) {
-    const o = Geom.optimizer(job.nb, job.S, job.P, r % 2 ? best : job.start, r + 1, job.cost);
+    const o = Geom.optimizer(job.nb, job.S, job.P, r % 2 ? best : job.start, r + 1, job.cost, { pos: job.pos, bms: job.bms });
     for (let c = 0; c < 20; c++) { o.run(30000, 100 * Math.pow(.2 / 100, c / 20), 100 * Math.pow(.2 / 100, (c + 1) / 20)); await new Promise(f => setTimeout(f)); }
     if (o.score() > score) { score = o.score(); best = o.best(); }
   }
@@ -558,9 +639,13 @@ async function optimizeHere(job, run) {
 }
 $('smart').onclick = async () => {
   if (!L || L.cells.length < s.S * s.P) { say('Сначала добейтесь, чтобы все банки помещались.'); return; }
-  const run = ++busy, start = Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P), t = performance.now();
+  const run = ++busy, t = performance.now();
+  const startAuto = Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P, { bms: leadToBms() ? bmsCenter() : null });
+  const startFactory = Geom.factoryGroups(L.cells, L.m, s.pack, s.S, s.P);
+  const start = s.layout === 'factory' ? startFactory : startAuto;
+  const alt = s.layout === 'factory' ? startAuto : startFactory;
   const used = L.cells.filter((_, i) => start[i] >= 0), mx = used.reduce((v, c) => v + c.x, 0) / used.length, my = used.reduce((v, c) => v + c.y, 0) / used.length;
-  const job = { nb, S: s.S, P: s.P, start, cost: L.cells.map(c => 4 * Math.hypot(c.x - mx, c.y - my) / L.m.px + (onSide() && underBms(c) ? 5000 : 0)) };
+  const job = { nb, S: s.S, P: s.P, start, alt, pos: L.cells.map(c => ({ x: c.x, y: c.y })), bms: leadToBms() ? bmsCenter() : null, cost: L.cells.map(c => 1 * Math.hypot(c.x - mx, c.y - my) / L.m.px + (onSide() && underBms(c) ? 5000 : 0)) };
   $('smart').disabled = true; $('smart').textContent = 'Считаю…';
   let best, threads = 1;
   try { const p = optimizeParallel(job); threads = pool.length; best = await p; }

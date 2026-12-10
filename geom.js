@@ -155,10 +155,25 @@ function evaluate(group, S, P, nb) {
   return { G, broken, wrong, links, maxStep, parMiss, parMin, parEdges };
 }
 
-/* Автоподключение: пробуем разные «змейки» и берём лучшую */
-function autoGroups(cells, m, pack, S, P) {
+/* Автоподключение: пробуем разные «змейки» и берём лучшую.
+   Учитываем, чтобы выводы B− (группа 1) и B+ (группа S) оказались рядом —
+   друг с другом или, если задан opts.bms, у платы BMS. */
+function autoGroups(cells, m, pack, S, P, opts = {}) {
   const nb = neighbours(cells, m, pack);
   const need = S * P;
+  const bms = opts.bms || null;                            // {x,y} — куда сводить выводы
+  const WBB = opts.bbWeight != null ? opts.bbWeight : 0.5; // вес расстояния выводов, на мм
+  const bbSpan = group => {
+    let n1 = 0, x1 = 0, y1 = 0, n2 = 0, x2 = 0, y2 = 0;
+    group.forEach((g, i) => {
+      if (g === 0) { n1++; x1 += cells[i].x; y1 += cells[i].y; }
+      if (g === S - 1) { n2++; x2 += cells[i].x; y2 += cells[i].y; }
+    });
+    if (!n1 || !n2) return 0;
+    const a = { x: x1 / n1, y: y1 / n1 }, b = { x: x2 / n2, y: y2 / n2 };
+    if (bms) return Math.hypot(a.x - bms.x, a.y - bms.y) + Math.hypot(b.x - bms.x, b.y - bms.y);
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
   let best = null;
   const rowH = pack === 'hex' ? m.px * Math.sqrt(3) / 2 : m.py;
   for (const [major, minor, step] of [['u', 'v', m.px], ['v', 'u', rowH]]) {
@@ -179,7 +194,10 @@ function autoGroups(cells, m, pack, S, P) {
         const e = evaluate(group, S, P, nb);
         const weak = e.links.reduce((t, n) => t + Math.max(0, P - n), 0);
         const noLink = e.links.filter(n => !n).length;
-        const score = -e.broken.length * 1000 - noLink * 1000 - weak * 10 - e.maxStep * 3 + e.links.reduce((t, n) => t + Math.min(n, 2 * P), 0) * .1;
+        const bb = S > 1 ? bbSpan(group) : 0;
+        const score = -e.broken.length * 1000 - noLink * 1000 - weak * 10 - e.maxStep * 3
+          + e.links.reduce((t, n) => t + Math.min(n, 2 * P), 0) * .1
+          + e.parEdges * (opts.parWeight != null ? opts.parWeight : 1) - bb * WBB;
         if (!best || score > best.score) best = { score, group };
       }
     }
@@ -208,7 +226,22 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
   // серия: награда за контакты до P, штраф за недобор до P (квадратичный), жёстко за ноль
   const LS = opts.linkGain != null ? opts.linkGain : 25;
   const LQ = opts.linkPen != null ? opts.linkPen : 5;
-  const linkScore = v => LS * Math.min(v, P) - LQ * Math.pow(Math.max(0, P - v), 2) - (v === 0 ? 400 : 0);
+  const linkScore = v => (LS * Math.min(v, P) - LQ * Math.pow(Math.max(0, P - v), 2)) - (v === 0 ? 5000 : 0);
+  const SIZE_W = 400; // группа обязана быть ровно из P банок
+  // выводы B−/B+ у платы BMS (или рядом друг с другом)
+  const pos = opts.pos || null, bms = opts.bms || null;
+  const LEAD_W = opts.leadWeight != null ? opts.leadWeight : 2;
+  const sx = new Float64Array(S), sy = new Float64Array(S), cn = new Int32Array(S);
+  if (pos) g.forEach((v, i) => { if (v >= 0) { sx[v] += pos[i].x; sy[v] += pos[i].y; cn[v]++; } });
+  const cenOf = k => cn[k] ? { x: sx[k] / cn[k], y: sy[k] / cn[k] } : null;
+  function leadScore() {
+    if (!pos || S < 2) return 0;
+    const a = cenOf(0), b = cenOf(S - 1);
+    if (!a || !b) return 0;
+    const d = bms ? Math.hypot(a.x - bms.x, a.y - bms.y) + Math.hypot(b.x - bms.x, b.y - bms.y)
+      : Math.hypot(a.x - b.x, a.y - b.y);
+    return -LEAD_W * d;
+  }
   function edge(a, b) { // вклад ребра между метками a и b (без связей соседних групп)
     if (a < 0 || b < 0) return 0;
     const d = Math.abs(a - b);
@@ -219,7 +252,7 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
   // полный «каждая-с-каждой» при 4P в решётке невозможен. Хвост (0–1 сосед)
   // штрафуем сильнее, чтобы не оставалось одиночных банок.
   const PAR_T = Math.max(0, Math.min(P - 1, 2));
-  const pen = (d, used) => used ? (d < PAR_T ? (PAR_T - d) * 2 : 0) : 0;
+  const pen = (d, used) => used ? Math.max(0, PAR_T - d) : 0;
   const PAR_W = opts.parW != null ? opts.parW : 80; // вес нехватки параллельных контактов
   const deg = new Int16Array(n);    // число соседей с той же меткой
   let parPen = 0;
@@ -237,7 +270,9 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
   // чем дальше занятое место от центра сборки, тем хуже: без дыр и островов
   if (cost) g.forEach((v, i) => { if (v >= 0) score -= cost[i]; });
   for (let k = 0; k + 1 < S; k++) score += linkScore(links[k]);
-  for (let k = 0; k < S; k++) score -= 300 * Math.max(0, comp[k] - 1);
+  for (let k = 0; k < S; k++) score -= 2000 * Math.max(0, comp[k] - 1);
+  for (let k = 0; k < S; k++) score -= SIZE_W * Math.abs(members[k].size - P);
+  score += leadScore();
   let best = g.slice(), bestScore = score;
 
   const touched = new Map();
@@ -261,8 +296,14 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
         const k = Math.min(x, o); if (!touched.has(k)) touched.set(k, links[k]); links[k] += s;
       }
     }
-    if (old >= 0) members[old].delete(i);
-    if (v >= 0) members[v].add(i);
+    if (old >= 0) {
+      members[old].delete(i);
+      if (pos) { sx[old] -= pos[i].x; sy[old] -= pos[i].y; cn[old]--; }
+    }
+    if (v >= 0) {
+      members[v].add(i);
+      if (pos) { sx[v] += pos[i].x; sy[v] += pos[i].y; cn[v]++; }
+    }
     g[i] = v;
   }
   function run(iters, temp0, temp1) {
@@ -277,14 +318,19 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
       if (a === b) continue;
       const temp = temp0 * Math.pow(temp1 / temp0, it / iters);
       touched.clear();
-      const local0 = local, par0 = parPen;
+      const local0 = local, par0 = parPen, lead0 = leadScore();
+      const sa0 = a >= 0 ? members[a].size : P, sb0 = b >= 0 ? members[b].size : P;
       setLabel(i, b); setLabel(j, a);
-      let delta = local - local0 - PAR_W * (parPen - par0);
+      let delta = local - local0 - PAR_W * (parPen - par0) + (leadScore() - lead0);
       if (cost && (a < 0) !== (b < 0)) delta += a < 0 ? cost[j] - cost[i] : cost[i] - cost[j];
       for (const [k, v] of touched) delta += linkScore(links[k]) - linkScore(v);
+      {
+        const sa = a >= 0 ? members[a].size : P, sb = b >= 0 ? members[b].size : P;
+        delta -= SIZE_W * ((Math.abs(sa - P) + Math.abs(sb - P)) - (Math.abs(sa0 - P) + Math.abs(sb0 - P)));
+      }
       const ca = a >= 0 ? comps(a) : 0, cb = b >= 0 ? comps(b) : 0;
-      if (a >= 0) delta -= 300 * (Math.max(0, ca - 1) - Math.max(0, comp[a] - 1));
-      if (b >= 0) delta -= 300 * (Math.max(0, cb - 1) - Math.max(0, comp[b] - 1));
+      if (a >= 0) delta -= 2000 * (Math.max(0, ca - 1) - Math.max(0, comp[a] - 1));
+      if (b >= 0) delta -= 2000 * (Math.max(0, cb - 1) - Math.max(0, comp[b] - 1));
       if (delta >= 0 || rand() < Math.exp(delta / temp)) {
         score += delta;
         if (a >= 0) comp[a] = ca; if (b >= 0) comp[b] = cb;
@@ -567,7 +613,33 @@ function tiles(cells, m, bx, by) {
   return [...map.values()];
 }
 
-const api = { optimizer, strips, solve, metrics, layout, neighbours, evaluate, autoGroups, holderMesh, stl, tiles, bbox, inPoly };
+/* Заводская раскладка: параллельная группа — целый столбец банок.
+   Так силовая лента ложится крупными кусками (как в готовых АКБ), а не «забором». */
+function factoryGroups(cells, m, pack, S, P) {
+  const need = S * P;
+  const bb = bbox(cells);
+  const alongX = (bb.x1 - bb.x0) >= (bb.y1 - bb.y0);
+  const order = cells.map((_, i) => i).sort((i, j) => alongX
+    ? (cells[i].x - cells[j].x || cells[i].y - cells[j].y)
+    : (cells[i].y - cells[j].y || cells[i].x - cells[j].x));
+  const group = new Array(cells.length).fill(-1);
+  order.slice(0, need).forEach((i, k) => { group[i] = Math.floor(k / P); });
+  return group;
+}
+
+/* Ленты одной стороны, разбитые на отдельные куски (каждый кусок — цельная лента). */
+function stripPieces(cells, nb, group, bottom, mode) {
+  const edges = strips(cells, nb, group, bottom, mode);
+  const par = new Map();
+  const find = x => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
+  for (const [i, j] of edges) { if (!par.has(i)) par.set(i, i); if (!par.has(j)) par.set(j, j); }
+  for (const [i, j] of edges) { const a = find(i), b = find(j); if (a !== b) par.set(a, b); }
+  const byRoot = new Map();
+  for (const e of edges) { const r = find(e[0]); if (!byRoot.has(r)) byRoot.set(r, []); byRoot.get(r).push(e); }
+  return [...byRoot.values()];
+}
+
+const api = { optimizer, strips, stripPieces, solve, metrics, layout, neighbours, evaluate, autoGroups, factoryGroups, holderMesh, stl, tiles, bbox, inPoly };
 root.Geom = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

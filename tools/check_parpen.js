@@ -1,4 +1,4 @@
-/* Проверка: инкрементальный подсчёт параллельной плотности должен совпадать с прямым пересчётом. */
+/* РџСЂРѕРІРµСЂРєР°: РёРЅРєСЂРµРјРµРЅС‚Р°Р»СЊРЅС‹Р№ РїРѕРґСЃС‡С‘С‚ РїР°СЂР°Р»Р»РµР»СЊРЅРѕР№ РїР»РѕС‚РЅРѕСЃС‚Рё РґРѕР»Р¶РµРЅ СЃРѕРІРїР°РґР°С‚СЊ СЃ РїСЂСЏРјС‹Рј РїРµСЂРµСЃС‡С‘С‚РѕРј. */
 const G = require('../geom.js');
 const s = { d: 21.2, fit: 0.15, wall: 1, gap: 0, clear: 3, pack: 'hex', hx: 22.6, hy: 22.6, autoAngle: true };
 const poly = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 200 }, { x: 0, y: 200 }];
@@ -12,12 +12,12 @@ function naivePen() {
   const deg = new Int16Array(n);
   for (let i = 0; i < n; i++) deg[i] = nb[i].reduce((t, j) => t + (group[j] === group[i] && group[i] >= 0 ? 1 : 0), 0);
   let pen = 0;
-  for (let i = 0; i < n; i++) pen += group[i] >= 0 ? (deg[i] < Math.min(P - 1, 2) ? (Math.min(P - 1, 2) - deg[i]) * 2 : 0) : 0;
+  for (let i = 0; i < n; i++) pen += group[i] >= 0 ? Math.max(0, Math.min(P - 1, 2) - deg[i]) : 0;
   return pen;
 }
 
-// повторяем инкрементальную логику
-const pen = (d, used) => used ? (d < Math.min(P - 1, 2) ? (Math.min(P - 1, 2) - d) * 2 : 0) : 0;
+// РїРѕРІС‚РѕСЂСЏРµРј РёРЅРєСЂРµРјРµРЅС‚Р°Р»СЊРЅСѓСЋ Р»РѕРіРёРєСѓ
+const pen = (d, used) => used ? Math.max(0, Math.min(P - 1, 2) - d) : 0;
 const deg = new Int16Array(n);
 let parPen = 0;
 for (let i = 0; i < n; i++) { deg[i] = nb[i].reduce((t, j) => t + (group[j] === group[i] && group[i] >= 0 ? 1 : 0), 0); parPen += pen(deg[i], group[i] >= 0); }
@@ -49,6 +49,7 @@ for (let k = 0; k < 5000; k++) {
   const a = group[i], b = group[j];
   setLabel(i, b); setLabel(j, a);
   const np = naivePen();
-  if (np !== parPen) { mismatch++; if (mismatch < 4) console.log(`рассинхрон на шаге ${k}: инкр=${parPen} прям=${np}`); }
+  if (np !== parPen) { mismatch++; if (mismatch < 4) console.log(`СЂР°СЃСЃРёРЅС…СЂРѕРЅ РЅР° С€Р°РіРµ ${k}: РёРЅРєСЂ=${parPen} РїСЂСЏРј=${np}`); }
 }
-console.log(mismatch ? `РАССИНХРОН: ${mismatch}` : 'инкрементальный подсчёт верен');
+console.log(mismatch ? `Р РђРЎРЎРРќРҐР РћРќ: ${mismatch}` : 'РёРЅРєСЂРµРјРµРЅС‚Р°Р»СЊРЅС‹Р№ РїРѕРґСЃС‡С‘С‚ РІРµСЂРµРЅ');
+
