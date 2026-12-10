@@ -11,7 +11,7 @@ const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15,
 let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
 let view = 'top', tool = 'move', poly = [], keep = null, L = null, group = [], nb = [], ev = null, drawPts = [], mesh = null;
-let sel = -1, hover = null, busy = 0, pendingPlace = false, leadTool = null;
+let sel = -1, hover = null, busy = 0, leadTool = null, bmsPlacedFor = null, bmsManual = false;
 if (!Array.isArray(s.cons)) s.cons = [];
 let cam = { z: 1, px: 0, py: 0 }, rot = { a: -0.6, b: 0.9 }, tf = null;
 const cv = $('cv'), ctx = cv.getContext('2d');
@@ -98,13 +98,13 @@ function placeBmsToMinus() {
   let best = null;
   for (const ang of [0, 90, 180, 270]) {
     s.bang = ang;
-    for (let y = bb.y0 + s.clear; y + fw <= bb.y1; y += 5) {
-      for (let x = bb.x0 + s.clear; x + fl <= bb.x1; x += 5) {
+    for (let y = bb.y0 + s.clear; y + fw <= bb.y1; y += 10) {
+      for (let x = bb.x0 + s.clear; x + fl <= bb.x1; x += 10) {
         if (!bmsInside(x, y)) continue;
         s.bmsX = x; s.bmsY = y;
         const mn = bmsPad(s.bmsNeg), pl = bmsPad(padOpposite(s.bmsNeg));
-        // минус — главное: он должен сесть на B−/C− платы
-        const d = 5 * Math.hypot(mn.x - pm.x, mn.y - pm.y) + Math.hypot(pl.x - pp.x, pl.y - pp.y);
+        // минус чуть важнее, но плюс тоже должен быть рядом: плата садится между концами цепочки
+        const d = 1.5 * Math.hypot(mn.x - pm.x, mn.y - pm.y) + Math.hypot(pl.x - pp.x, pl.y - pp.y);
         if (!best || d < best.d) best = { d, x, y, ang };
       }
     }
@@ -219,8 +219,11 @@ function recompute() {
   if (manual && manual.sig === sig) group = manual.group.slice();
   else { manual = null; group = baseGroups(); }
   L.sig = sig;
-  // плата к минусу сборки: после раскладки ставим её так, чтобы минус был у B−/C−
-  if (pendingPlace && s.contactsToBms && bmsOn()) { pendingPlace = false; if (placeBmsToMinus()) nb = Geom.neighbours(L.cells, L.m, s.pack); }
+  // плата к минусу сборки: переставляем при смене раскладки (если не таскали руками)
+  if (s.contactsToBms && bmsOn() && !bmsManual && bmsPlacedFor !== sig) {
+    if (placeBmsToMinus()) nb = Geom.neighbours(L.cells, L.m, s.pack);
+    bmsPlacedFor = sig;
+  }
   ev = Geom.evaluate(group, s.S, s.P, nb);
   mesh = null;
   stats(); dimPanel(); draw(); persist();
@@ -904,7 +907,7 @@ cv.addEventListener('pointermove', e => {
   drag.mx = mx; drag.my = my; draw();
 });
 cv.addEventListener('pointerup', () => {
-  if (drag && drag.type === 'bms') { if (s.bmsPos === 'plane' || onSide()) recompute(); else { stats(); persist(); } }
+  if (drag && drag.type === 'bms') { bmsManual = true; bmsPlacedFor = L ? L.sig : null; if (s.bmsPos === 'plane' || onSide()) recompute(); else { stats(); persist(); } }
   if (drag && (drag.type === 'vertex' || drag.type === 'edge') && drag.moved) recompute();
   else if (drag && drag.type === 'edge') {
     if (drag.shiftKey && sel >= 0 && drag.e !== sel) $('eRef').value = drag.e; else sel = drag.e;
@@ -967,7 +970,7 @@ for (const k in s) {
     if (['shape', 'cw', 'ch', 'tb', 'th', 'ta'].includes(k)) s.bmsX = null;
     if (['shape', 'pts'].includes(k)) { s.cons = []; sel = -1; }
     if (k === 'bmsPos') { s.bmsX = null; s.bang = 0; }
-    if (k === 'contactsToBms' || k === 'bmsNeg') pendingPlace = true;
+    if (k === 'contactsToBms' || k === 'bmsNeg') { bmsManual = false; bmsPlacedFor = null; }
     if (k === 'c_profile') { Object.assign(s, PROFILES[s.c_profile] || {}); syncInputs(); }
     if (k.startsWith('c_')) {
       if (k === 'c_explode' || k === 'c_section') scene = null;
@@ -1521,11 +1524,11 @@ $('file').onchange = async e => {
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe($('wrap'));
 else addEventListener('resize', () => draw());
 /* крюк для отладки из консоли и автотестов */
-window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get case() { return caseRes; }, get scene() { return scene; } };
+window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get tf() { return tf; }, get case() { return caseRes; }, get scene() { return scene; } };
 $('diag').onclick = () => { LOG('журнал', 'открыт вручную'); window.DIAG ? window.DIAG.show('Журнал приложения') : say('Журнал недоступен.'); };
 $('bmsToMinus').onclick = () => {
   if (!bmsOn()) { say('BMS не учитывается.'); return; }
-  pendingPlace = true; recompute();
+  bmsManual = false; bmsPlacedFor = null; recompute();
   const l = leadToBms() ? leadLengths() : null;
   say(l ? `Плата поставлена к минусу: B− ${fmt(l.minus)} мм, B+ ${fmt(l.plus)} мм.` : 'Не нашёл, где поставить плату внутри контура.');
 };

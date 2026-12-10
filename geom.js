@@ -171,14 +171,12 @@ function autoGroups(cells, m, pack, S, P, opts = {}) {
     });
     if (!n1 || !n2) return 0;
     const a = { x: x1 / n1, y: y1 / n1 }, b = { x: x2 / n2, y: y2 / n2 };
-    if (bms) {
-      const mn = bms.minus || bms, pl = bms.plus || bms;
-      // минус сборки важнее: он идёт на B−/C− платы
-      return 2 * Math.hypot(a.x - mn.x, a.y - mn.y) + Math.hypot(b.x - pl.x, b.y - pl.y);
-    }
+    // сводим концы цепочки (B− и B+) вместе: тогда плата встанет между ними
+    // и оба вывода будут короткими
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
   let best = null;
+  const cands = opts.trace ? [] : null;
   const rowH = pack === 'hex' ? m.px * Math.sqrt(3) / 2 : m.py;
   for (const [major, minor, step] of [['u', 'v', m.px], ['v', 'u', rowH]]) {
     for (let band = 1; band <= Math.min(8, Math.max(P, 2) + 2); band++) {
@@ -196,16 +194,31 @@ function autoGroups(cells, m, pack, S, P, opts = {}) {
         const group = new Array(cells.length).fill(-1);
         order.slice(0, need).forEach((i, k) => { group[i] = Math.floor(k / P); });
         const e = evaluate(group, S, P, nb);
-        const weak = e.links.reduce((t, n) => t + Math.max(0, P - n), 0);
+        // ниже 2 контактов переход слабый; выше — просто больше лучше
+        const weak = e.links.reduce((t, n) => t + Math.max(0, 2 - n), 0);
         const noLink = e.links.filter(n => !n).length;
         const bb = S > 1 ? bbSpan(group) : 0;
         const score = -e.broken.length * 1000 - noLink * 1000 - weak * 10 - e.maxStep * 3
           + e.links.reduce((t, n) => t + Math.min(n, 2 * P), 0) * .1
           + e.parEdges * (opts.parWeight != null ? opts.parWeight : 1) - bb * WBB;
         if (!best || score > best.score) best = { score, group };
+        if (cands) cands.push({ score, band, major, minor, dirA, dirB, shift, par: e.parEdges, weak, noLink, broken: e.broken.length, links: e.links.slice() });
       }
     }
   }
+  { // плотная плитка — ещё один кандидат: в сетке она даёт ровные переходы
+    const g2 = brickGroups(cells, nb, S, P);
+    const e = evaluate(g2, S, P, nb);
+    const weak2 = e.links.reduce((t, nn) => t + Math.max(0, 2 - nn), 0);
+    const noLink2 = e.links.filter(nn => !nn).length;
+    const bb2 = S > 1 ? bbSpan(g2) : 0;
+    const score2 = -e.broken.length * 1000 - noLink2 * 1000 - weak2 * 10 - e.maxStep * 3
+      + e.links.reduce((t, nn) => t + Math.min(nn, 2 * P), 0) * .1
+      + e.parEdges * (opts.parWeight != null ? opts.parWeight : 1) - bb2 * WBB;
+    if (cands) cands.push({ score: score2, band: 'brick', major: '-', minor: '-', dirA: 0, dirB: 0, shift: 0, par: e.parEdges, weak: weak2, noLink: noLink2, broken: e.broken.length, links: e.links.slice() });
+    if (!best || score2 > best.score) best = { score: score2, group: g2 };
+  }
+  if (cands) globalThis.__cands = cands.sort((a, b) => b.score - a.score);
   return best ? best.group : [];
 }
 
@@ -229,8 +242,9 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
   }
   // серия: награда за контакты до P, штраф за недобор до P (квадратичный), жёстко за ноль
   const LS = opts.linkGain != null ? opts.linkGain : 25;
-  const LQ = opts.linkPen != null ? opts.linkPen : 5;
-  const linkScore = v => (LS * Math.min(v, P) - LQ * Math.pow(Math.max(0, P - v), 2)) - (v === 0 ? 5000 : 0);
+  const LT = 3;
+  const LQ = opts.linkPen != null ? opts.linkPen : 0;
+  const linkScore = v => (LS * Math.min(v, P) - LQ * Math.pow(Math.max(0, LT - v), 2)) - (v === 0 ? 5000 : 0) - (v === 1 ? (opts.onePen != null ? opts.onePen : 250) : 0);
   const SIZE_W = 400; // группа обязана быть ровно из P банок
   // выводы B−/B+ у платы BMS (или рядом друг с другом)
   const pos = opts.pos || null, bms = opts.bms || null;
@@ -244,7 +258,8 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
     if (!a || !b) return 0;
     if (!bms) return -LEAD_W * Math.hypot(a.x - b.x, a.y - b.y);
     const mn = bms.minus || bms, pl = bms.plus || bms;
-    return -LEAD_W * (2 * Math.hypot(a.x - mn.x, a.y - mn.y) + Math.hypot(b.x - pl.x, b.y - pl.y));
+    // оба вывода одинаково важны: плата должна стоять между концами цепочки
+    return -LEAD_W * (Math.hypot(a.x - mn.x, a.y - mn.y) + Math.hypot(b.x - pl.x, b.y - pl.y));
   }
   function edge(a, b) { // вклад ребра между метками a и b (без связей соседних групп)
     if (a < 0 || b < 0) return 0;
@@ -681,7 +696,75 @@ function stripShapes(cells, nb, group, opts = {}) {
   return out;
 }
 
-const api = { optimizer, strips, stripPieces, stripShapes, solve, metrics, layout, neighbours, evaluate, autoGroups, factoryGroups, holderMesh, stl, tiles, bbox, inPoly };
+/* Плотная плитка: группы растут только по соседству, поэтому всегда связные.
+   Затем группы выстраиваются в цепочку по соседству (минимум слабых переходов). */
+function brickGroups(cells, nb, S, P) {
+  const n = cells.length, group = new Array(n).fill(-1), used = new Uint8Array(n);
+  const cen = g => { let x = 0, y = 0; for (const i of g) { x += cells[i].x; y += cells[i].y; } return { x: x / g.length, y: y / g.length }; };
+  const order = cells.map((_, i) => i).sort((i, j) => (cells[i].y - cells[j].y) || (cells[i].x - cells[j].x));
+  let k = 0;
+  for (const seed of order) {
+    if (k >= S) break;
+    if (used[seed]) continue;
+    const g = [seed]; used[seed] = 1;
+    while (g.length < P) {
+      let best = -1, bs = -Infinity;
+      for (const i of g) for (const j of nb[i]) {
+        if (used[j] || g.indexOf(j) >= 0) continue;
+        let cnt = 0;
+        for (const q of g) if (nb[j].indexOf(q) >= 0) cnt++;
+        const c = cen(g), d = Math.hypot(cells[j].x - c.x, cells[j].y - c.y);
+        const sc = cnt * 1000 - d; // сначала связность с группой, потом компактность
+        if (sc > bs) { bs = sc; best = j; }
+      }
+      if (best < 0) break;
+      g.push(best); used[best] = 1;
+    }
+    if (g.length === P) { g.forEach(i => { group[i] = k; }); k++; }
+    else g.forEach(i => { used[i] = 0; });
+  }
+  // цепочка: гамильтонов путь по соседству групп (иначе переход без контактов)
+  const members = Array.from({ length: S }, () => []);
+  group.forEach((v, i) => { if (v >= 0) members[v].push(i); });
+  const gs = [];
+  for (let g = 0; g < S; g++) if (members[g].length) gs.push(g);
+  if (!gs.length) return group;
+  const cent = g => cen(members[g]);
+  const shared = (a, b) => { let c = 0; for (const i of members[a]) for (const j of nb[i]) if (group[j] === b) c++; return c; };
+  const adjOf = a => gs.filter(b => b !== a && shared(a, b) > 0);
+  const path = [], seen = new Set();
+  const dfs = g => {
+    path.push(g); seen.add(g);
+    if (path.length === gs.length) return true;
+    const cand = adjOf(g).filter(h => !seen.has(h))
+      .sort((a, b) => (shared(g, a) >= 2 ? 0 : 1) - (shared(g, b) >= 2 ? 0 : 1)
+        || adjOf(a).filter(x => !seen.has(x)).length - adjOf(b).filter(x => !seen.has(x)).length);
+    for (const h of cand) if (dfs(h)) return true;
+    path.pop(); seen.delete(g);
+    return false;
+  };
+  const starts = gs.slice().sort((a, b) => { const ca = cent(a), cb = cent(b); return (ca.y - cb.y) || (ca.x - cb.x); });
+  let order2 = null;
+  for (const st of starts) if (dfs(st)) { order2 = path.slice(); break; }
+  if (!order2) { // пути нет — полосы по y, внутри змейкой
+    let pitch = Infinity;
+    cells.forEach((c, i) => nb[i].forEach(j => { pitch = Math.min(pitch, Math.hypot(c.x - cells[j].x, c.y - cells[j].y)); }));
+    const tol = (isFinite(pitch) ? pitch : 20) * 0.6, bands = [];
+    for (const g of gs) {
+      const c = cent(g);
+      let b = bands.find(q => Math.abs(q.y - c.y) < tol);
+      if (!b) { b = { y: c.y, items: [] }; bands.push(b); }
+      b.items.push(g);
+    }
+    bands.sort((a, b) => a.y - b.y);
+    order2 = [];
+    bands.forEach((b, bi) => { b.items.sort((g1, g2) => (cent(g1).x - cent(g2).x) * (bi % 2 ? -1 : 1)); order2.push(...b.items); });
+  }
+  const remap = new Map(); order2.forEach((g, i) => remap.set(g, i));
+  return group.map(v => v < 0 ? -1 : remap.get(v));
+}
+
+const api = { optimizer, strips, stripPieces, stripShapes, solve, metrics, layout, neighbours, evaluate, autoGroups, factoryGroups, brickGroups, holderMesh, stl, tiles, bbox, inPoly };
 root.Geom = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
