@@ -1096,8 +1096,14 @@ function fitCase() {
     if (s.shape === 'rect') { s.cw = Math.max(20, Math.round(old.cw * kx)); s.ch = Math.max(20, Math.round(old.ch * ky)); }
     else if (s.shape === 'tri') { s.tb = Math.max(30, Math.round(old.tb * kx)); s.th = Math.max(30, Math.round(old.th * ky)); s.ta = Math.max(30, Math.round(old.ta * kx)); }
     else s.pts = ptsText(base.map(p => ({ x: p.x * kx, y: p.y * ky })));
-    // контур масштабируется от начала координат — плата тоже
-    if (old.bmsX != null) { s.bmsX = Math.round(old.bmsX * kx); s.bmsY = Math.round(old.bmsY * ky); }
+    if (old.bmsX != null) {
+      if (s.shape === 'rect') {
+        // плата держится за ближайшую стенку: у левой/нижней стоит на месте, у правой/верхней едет вместе со стенкой
+        const fw = foot()[1];
+        s.bmsX = Math.round(old.bmsX + (old.bmsX + s.bl / 2 < old.cw / 2 ? 0 : s.cw - old.cw));
+        s.bmsY = Math.round(old.bmsY + (old.bmsY + fw / 2 < old.ch / 2 ? 0 : s.ch - old.ch));
+      } else { s.bmsX = Math.round(old.bmsX * kx); s.bmsY = Math.round(old.bmsY * ky); } // контур масштабируется от начала координат — плата тоже
+    }
   };
   const bmsIn = P => {
     if (!bmsOn() || s.bmsX == null) return true;
@@ -1129,8 +1135,8 @@ function fitCase() {
   // масштаб годится, если влезают все банки и плата, а стартовая раскладка групп
   // рабочая: группы связны и между соседними группами есть контакт. Иначе на
   // плотном краю «минимум» даёт корпус, в котором группы не собираются.
-  const okK = kk => {
-    applyK(kk, kk);
+  const okK = (kx, ky = kx) => {
+    applyK(kx, ky);
     const P = outline();
     if (!clampBms(P)) return false;
     // считаем так же, как в recompute: плата «в плоскости» и «сбоку» вырезает место
@@ -1150,11 +1156,32 @@ function fitCase() {
   // уточняем между «не годится» и «годится»; после роста lo тоже известен
   for (let i = 0; i < 24 && hi - lo > 0.0004; i++) { const m = (lo + hi) / 2; if (okK(m)) hi = m; else lo = m; }
   if (!okK(hi)) { applyK(1, 1); recompute(); say('Не удалось подогнать: BMS не помещается в контур, банок слишком много для этой формы или группы не собираются.'); return; }
-  applyK(hi, hi); clampBms(outline());
+  // прямоугольник: после равномерного масштаба ужимаем ширину и высоту по отдельности.
+  // Иначе тесная сторона (например, ровно 4 ряда банок по высоте) не даёт уменьшить
+  // длину, хотя по ней остаются свободные места.
+  let kx = hi, ky = hi;
+  if (s.shape === 'rect') {
+    const shrink = (fx, fy, axis) => {
+      let a = 0.2, b = axis === 'x' ? fx : fy;
+      for (let i = 0; i < 24 && b - a > 0.0008; i++) {
+        const m = (a + b) / 2;
+        if (axis === 'x' ? okK(m, fy) : okK(fx, m)) b = m; else a = m;
+      }
+      return axis === 'x' ? [b, fy] : [fx, b];
+    };
+    let best = [hi, hi];
+    for (const order of [['x', 'y'], ['y', 'x']]) {
+      let k = [hi, hi];
+      for (const ax of order) k = shrink(k[0], k[1], ax);
+      if (k[0] * k[1] < best[0] * best[1] - 1e-6) best = k;
+    }
+    [kx, ky] = best;
+  }
+  applyK(kx, ky); clampBms(outline());
   manual = null;
   recompute();
   const nb2 = Geom.bbox(outline());
-  LOG('корпус', `подогнан до ${fmt(nb2.x1 - nb2.x0)}×${fmt(nb2.y1 - nb2.y0)} мм (${Math.round(hi * 100)}%)`);
+  LOG('корпус', `подогнан до ${fmt(nb2.x1 - nb2.x0)}×${fmt(nb2.y1 - nb2.y0)} мм (${Math.round(kx * 100)}% × ${Math.round(ky * 100)}%)`);
   say(`Корпус подогнан: ${fmt(nb2.x1 - nb2.x0)} × ${fmt(nb2.y1 - nb2.y0)} мм.`);
 }
 async function buildCase() {

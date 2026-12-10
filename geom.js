@@ -197,6 +197,13 @@ function autoGroups(cells, m, pack, S, P, opts = {}) {
     });
     if (!n1 || !n2) return 0;
     const a = { x: x1 / n1, y: y1 / n1 }, b = { x: x2 / n2, y: y2 / n2 };
+    if (bms) {
+      // плата уже стоит: концы цепочки должны оказаться у её площадок. Цепочку потом
+      // читают с любого конца (orientGroups), поэтому берём лучший из двух порядков.
+      const mn = bms.minus || bms, pl = bms.plus || bms;
+      const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+      return Math.min(d(a, mn) + d(b, pl), d(b, mn) + d(a, pl));
+    }
     // сводим концы цепочки (B− и B+) вместе: тогда плата встанет между ними
     // и оба вывода будут короткими
     return Math.hypot(a.x - b.x, a.y - b.y);
