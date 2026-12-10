@@ -171,7 +171,11 @@ function autoGroups(cells, m, pack, S, P, opts = {}) {
     });
     if (!n1 || !n2) return 0;
     const a = { x: x1 / n1, y: y1 / n1 }, b = { x: x2 / n2, y: y2 / n2 };
-    if (bms) return Math.hypot(a.x - bms.x, a.y - bms.y) + Math.hypot(b.x - bms.x, b.y - bms.y);
+    if (bms) {
+      const mn = bms.minus || bms, pl = bms.plus || bms;
+      // минус сборки важнее: он идёт на B−/C− платы
+      return 2 * Math.hypot(a.x - mn.x, a.y - mn.y) + Math.hypot(b.x - pl.x, b.y - pl.y);
+    }
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
   let best = null;
@@ -238,9 +242,9 @@ function optimizer(nb, S, P, start, seed = 1, cost = null, opts = {}) {
     if (!pos || S < 2) return 0;
     const a = cenOf(0), b = cenOf(S - 1);
     if (!a || !b) return 0;
-    const d = bms ? Math.hypot(a.x - bms.x, a.y - bms.y) + Math.hypot(b.x - bms.x, b.y - bms.y)
-      : Math.hypot(a.x - b.x, a.y - b.y);
-    return -LEAD_W * d;
+    if (!bms) return -LEAD_W * Math.hypot(a.x - b.x, a.y - b.y);
+    const mn = bms.minus || bms, pl = bms.plus || bms;
+    return -LEAD_W * (2 * Math.hypot(a.x - mn.x, a.y - mn.y) + Math.hypot(b.x - pl.x, b.y - pl.y));
   }
   function edge(a, b) { // вклад ребра между метками a и b (без связей соседних групп)
     if (a < 0 || b < 0) return 0;
