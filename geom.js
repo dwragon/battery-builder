@@ -724,7 +724,7 @@ function stripPieces(cells, nb, group, bottom, mode) {
 /* ---------- медные шины: островки для вырезания ----------
    По раскладке строим плоские контуры шин: полоса шириной w между банками
    плюс круглая площадка у каждой банки, по желанию отверстие под сварку.
-   Возвращает обе стороны: [{ bottom, pieces: [ [пути в мм] ] }] */
+   Возвращает обе стороны: [{ bottom, pieces: [ [пути в мм] ], groups: [ [номера групп] ] }] */
 function stripShapes(cells, nb, group, opts = {}) {
   const w = Math.max(2, opts.width || 8);
   const padD = Math.max(w, opts.pad || w + 2);
@@ -733,7 +733,7 @@ function stripShapes(cells, nb, group, opts = {}) {
   const mm = path => path.map(p => ({ x: p.X / SC, y: p.Y / SC }));
   const out = [];
   for (const bottom of [false, true]) {
-    const pieces = [];
+    const pieces = [], labels = [];
     for (const edges of stripPieces(cells, nb, group, bottom, mode)) {
       const subj = [], seen = new Set();
       for (const [i, j] of edges) {
@@ -750,9 +750,13 @@ function stripShapes(cells, nb, group, opts = {}) {
         polys = bool(C.ClipType.ctDifference, polys, holes);
       }
       polys = C.Clipper.CleanPolygons(polys, 25).filter(p => p.length > 2 && Math.abs(C.Clipper.Area(p)) > 0.3 * SC * SC);
-      if (polys.length) pieces.push(polys.map(mm));
+      if (polys.length) {
+        pieces.push(polys.map(mm));
+        // какие группы (с 1) соединяет островок — для подписи в SVG/DXF/PDF
+        labels.push([...new Set([...seen].map(i => group[i] + 1))].sort((a, b) => a - b));
+      }
     }
-    out.push({ bottom, pieces });
+    out.push({ bottom, pieces, groups: labels });
   }
   return out;
 }

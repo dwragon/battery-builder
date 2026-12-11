@@ -1485,9 +1485,6 @@ $('cxs').onclick = () => caseExport('stl');
 $('cxp').onclick = () => caseExport('step');
 
 /* ---------- медные шины: островки для вырезания ---------- */
-function busData() {
-  return Geom.stripShapes(L.cells, nb, group, { width: s.busW, pad: s.busPad, hole: s.busHole, mode: s.strip });
-}
 function busBox(data) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
   for (const d of data) for (const p of d.pieces) for (const poly of p) for (const q of poly) {
@@ -1505,9 +1502,18 @@ function busSVG() {
   data.forEach((d, k) => {
     if (!d.pieces.length) return;
     const oy = pad + (k ? h + 2 * pad + gap : 0), paths = [];
-    for (const p of d.pieces) for (const poly of p)
-      paths.push('M' + poly.map(q => `${f(pad + q.x - bb.x0)} ${f(oy + (bb.y1 - q.y))}`).join(' L') + ' Z');
+    const tags = [];
+    d.pieces.forEach((p, n) => {
+      let top = 1e9, left = 1e9;
+      for (const poly of p) {
+        paths.push('M' + poly.map(q => `${f(pad + q.x - bb.x0)} ${f(oy + (bb.y1 - q.y))}`).join(' L') + ' Z');
+        for (const q of poly) { top = Math.min(top, oy + (bb.y1 - q.y)); left = Math.min(left, pad + q.x - bb.x0); }
+      }
+      // подпись отдельным слоем и цветом: при вырезании её легко отключить
+      tags.push(`<text x="${f(left)}" y="${f(top - 1.5)}" font-family="sans-serif" font-size="3.5">${busLabel(d, n)}</text>`);
+    });
     out.push(`<g fill="none" stroke="#000000" stroke-width="0.2" stroke-linejoin="round"><path d="${paths.join(' ')}" fill-rule="evenodd"/></g>`);
+    out.push(`<g id="labels" fill="#1a5fb4" stroke="none">${tags.join('')}</g>`);
     out.push(`<text x="${pad}" y="${f(oy - 4)}" font-family="sans-serif" font-size="4">${d.bottom ? 'Нижняя сторона' : 'Верхняя сторона'}, ширина шины ${s.busW} мм</text>`);
   });
   out.push('</svg>');
@@ -1521,48 +1527,124 @@ function busDXF() {
   const out = ['0', 'SECTION', '2', 'ENTITIES'];
   data.forEach((d, k) => {
     const oy = pad + (k ? h + 2 * pad + gap : 0);
-    for (const p of d.pieces) for (const poly of p) {
-      out.push('0', 'LWPOLYLINE', '8', d.bottom ? 'BOTTOM' : 'TOP', '90', String(poly.length), '70', '1');
-      for (const q of poly) out.push('10', (pad + q.x - bb.x0).toFixed(3), '20', (oy + (q.y - bb.y0)).toFixed(3));
-    }
+    d.pieces.forEach((p, n) => {
+      let top = -1e9, left = 1e9;
+      for (const poly of p) {
+        out.push('0', 'LWPOLYLINE', '8', d.bottom ? 'BOTTOM' : 'TOP', '90', String(poly.length), '70', '1');
+        for (const q of poly) {
+          out.push('10', (pad + q.x - bb.x0).toFixed(3), '20', (oy + (q.y - bb.y0)).toFixed(3));
+          top = Math.max(top, oy + (q.y - bb.y0)); left = Math.min(left, pad + q.x - bb.x0);
+        }
+      }
+      // подпись на отдельном слое LABELS (в DXF только латиница: G = группа)
+      out.push('0', 'TEXT', '8', 'LABELS', '10', left.toFixed(3), '20', (top + 1.5).toFixed(3), '40', '3', '1', 'G' + d.groups[n].join('+'));
+    });
   });
   out.push('0', 'ENDSEC', '0', 'EOF');
   download(base() + '_shiny.dxf', out.join('\n'), 'application/dxf');
   say(`DXF шин: ${data.reduce((t, d) => t + d.pieces.length, 0)} островков. Слои TOP и BOTTOM, мм.`);
 }
+const busLabel = (d, n) => `Гр. ${d.groups[n].join('+')}`;
+/* PDF шин: островки раскладываются на листы A4 целиком, а не режутся по границам листов.
+   Каждый островок поворачивается так, чтобы описанный прямоугольник был минимальным, затем
+   прямоугольники плотно укладываются на листы (MaxRects, ещё и с поворотом на 90°); верх и
+   низ могут делить лист — сторона указана в подписи. Островок крупнее листа режется по листам. */
 function busPDF() {
-  const data = busData(), bb = busBox(data);
-  if (!bb) { say('Шин нет: в группах нет соседних банок.'); return; }
-  const pad = 12, gap = 45, w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
-  const W = w + 2 * pad, H = 2 * (h + 2 * pad) + gap;
-  const PW = 190, PH = 265;                       // полезное поле A4, мм
-  const nx = Math.max(1, Math.ceil(W / PW)), ny = Math.max(1, Math.ceil(H / PH));
+  const data = busData();
+  const FX = 10, FY = 18, PW = 190, PH = 265, GAP = 3, LH = 6; // поле листа, зазор, высота под подпись, мм
+  const items = [];
+  for (const d of data) d.pieces.forEach((p, n) => {
+    // угол, при котором прямоугольник вокруг островка наименьшей площади
+    let best = null;
+    for (let deg = 0; deg < 90; deg += 3) {
+      const c = Math.cos(deg * Math.PI / 180), sn = Math.sin(deg * Math.PI / 180);
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const poly of p) for (const q of poly) {
+        const X = q.x * c - q.y * sn, Y = q.x * sn + q.y * c;
+        x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
+      }
+      const area = (x1 - x0) * (y1 - y0);
+      if (!best || area < best.area - 1e-6) best = { deg, c, sn, x0, y0, x1, y1, area };
+    }
+    items.push({ bottom: d.bottom, p, label: `${busLabel(d, n)} (${d.bottom ? 'низ' : 'верх'})`, r: best, w: best.x1 - best.x0, h: best.y1 - best.y0 });
+  });
+  if (!items.length) { say('Шин нет: в группах нет соседних банок.'); return; }
+
+  // MaxRects: свободные прямоугольники, выбор по наименьшему остатку по короткой стороне
+  const pack = order => {
+    const bins = [], big = [];
+    const newBin = () => { const b = { free: [{ x: 0, y: 0, w: PW + GAP, h: PH + GAP }], placed: [] }; bins.push(b); return b; };
+    for (const it of order) {
+      const tryBin = b => {
+        let hit = null;
+        for (const f of b.free) for (const rot of [false, true]) {
+          const w = (rot ? it.h : it.w) + GAP, h = (rot ? it.w : it.h) + LH + GAP;
+          if (w > f.w + 1e-9 || h > f.h + 1e-9) continue;
+          const sc = Math.min(f.w - w, f.h - h), sc2 = Math.max(f.w - w, f.h - h);
+          if (!hit || sc < hit.sc || (sc === hit.sc && sc2 < hit.sc2)) hit = { f, rot, w, h, sc, sc2 };
+        }
+        return hit;
+      };
+      let b = null, hit = null;
+      for (const cand of bins) { const h = tryBin(cand); if (h && (!hit || h.sc < hit.sc)) { hit = h; b = cand; } }
+      if (!hit) { b = newBin(); hit = tryBin(b); }
+      if (!hit) { bins.pop(); big.push(it); continue; } // не влезает даже на пустой лист
+      const r = { x: hit.f.x, y: hit.f.y, w: hit.w, h: hit.h };
+      b.placed.push({ it, x: r.x, y: r.y, rot: hit.rot });
+      const next = [];
+      for (const f of b.free) {
+        if (r.x >= f.x + f.w || r.x + r.w <= f.x || r.y >= f.y + f.h || r.y + r.h <= f.y) { next.push(f); continue; }
+        if (r.x > f.x) next.push({ x: f.x, y: f.y, w: r.x - f.x, h: f.h });
+        if (r.x + r.w < f.x + f.w) next.push({ x: r.x + r.w, y: f.y, w: f.x + f.w - r.x - r.w, h: f.h });
+        if (r.y > f.y) next.push({ x: f.x, y: f.y, w: f.w, h: r.y - f.y });
+        if (r.y + r.h < f.y + f.h) next.push({ x: f.x, y: r.y + r.h, w: f.w, h: f.y + f.h - r.y - r.h });
+      }
+      b.free = next.filter((f, k) => f.w > 1 && f.h > 1 && !next.some((g, m) => m !== k && g.x <= f.x && g.y <= f.y && g.x + g.w >= f.x + f.w && g.y + g.h >= f.y + f.h && (g.x !== f.x || g.y !== f.y || g.w !== f.w || g.h !== f.h || m < k)));
+    }
+    return { bins, big };
+  };
+  // несколько порядков подачи — берём тот, что даёт меньше листов (потом — меньше занятой высоты)
+  const orders = [it => it.w * it.h, it => Math.max(it.w, it.h), it => it.h, it => it.w].map(k => items.slice().sort((p, q) => k(q) - k(p)));
+  let res = null;
+  for (const o of orders) {
+    const r = pack(o), used = r.bins.reduce((t, b) => t + b.placed.reduce((u, pl) => u + pl.it.w * pl.it.h, 0), 0);
+    if (!res || r.bins.length < res.r.bins.length) res = { r, used };
+  }
+  const sheets = res.r.bins.map(b => ({ placed: b.placed }));
+  for (const it of res.r.big) { // крупные: режем по листам, как раньше
+    const nx = Math.ceil(it.w / PW), ny = Math.ceil((it.h + LH) / PH);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) sheets.push({ big: it, i, j, nx, ny });
+  }
   const pages = [];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+  sheets.forEach((sh, n) => {
     const q = page(), K = q.K;
-    const X = x => (10 + (x - i * PW)) * K, Y = y => (18 + (y - j * PH)) * K;
-    q.g.save(); q.g.beginPath(); q.g.rect(10 * K, 18 * K, PW * K, PH * K); q.g.clip();
-    for (const d of data) {
-      const oy = pad + (d.bottom ? h + 2 * pad + gap : 0);
-      for (const p of d.pieces) for (const poly of p) {
+    q.g.save(); q.g.beginPath(); q.g.rect(FX * K, FY * K, PW * K, PH * K); q.g.clip();
+    const drawIt = (it, ox, oy, rot) => {
+      const r = it.r, W = it.w;
+      const map = pt => {
+        const X = pt.x * r.c - pt.y * r.sn, Y = pt.x * r.sn + pt.y * r.c;
+        const u = X - r.x0, v = r.y1 - Y;
+        return rot ? [ox + v, oy + W - u] : [ox + u, oy + v];
+      };
+      for (const poly of it.p) {
         q.g.beginPath();
-        poly.forEach((pt, idx) => {
-          const px = X(pad + pt.x - bb.x0), py = Y(oy + (bb.y1 - pt.y));
-          idx ? q.g.lineTo(px, py) : q.g.moveTo(px, py);
-        });
+        poly.forEach((pt, idx) => { const [px, py] = map(pt); idx ? q.g.lineTo(px * K, py * K) : q.g.moveTo(px * K, py * K); });
         q.g.closePath(); q.g.fillStyle = 'rgba(200,113,55,.25)'; q.g.fill();
         q.g.strokeStyle = '#7a3f18'; q.g.lineWidth = 1; q.g.stroke();
       }
-    }
+      q.text(it.label, ox, oy - 1.5, 3.4, true);
+    };
+    if (sh.big) drawIt(sh.big, FX - sh.i * PW, FY + LH - sh.j * PH, false);
+    else for (const pl of sh.placed) drawIt(pl.it, FX + pl.x, FY + pl.y + LH, pl.rot);
     q.g.restore();
-    q.g.strokeStyle = '#999'; q.g.setLineDash([8, 8]); q.g.strokeRect(10 * K, 18 * K, PW * K, PH * K); q.g.setLineDash([]);
-    q.text(`Шаблон медных шин 1:1, лист ${i + 1}×${j + 1} из ${nx}×${ny}. Ширина ${s.busW} мм.`, 10, 8, 3.5);
+    q.g.strokeStyle = '#999'; q.g.setLineDash([8, 8]); q.g.strokeRect(FX * K, FY * K, PW * K, PH * K); q.g.setLineDash([]);
+    q.text(`Медные шины 1:1, лист ${n + 1} из ${sheets.length}. Ширина ${s.busW} мм. Островки повёрнуты для экономии места.` + (sh.big ? ` Крупный островок: часть ${sh.i + 1}×${sh.j + 1} из ${sh.nx}×${sh.ny}.` : ''), 10, 8, 3.2);
     q.g.fillStyle = '#000'; q.g.fillRect(10 * K, 12 * K, 100 * K, .5 * K); q.g.fillRect(10 * K, 10 * K, .5 * K, 4 * K); q.g.fillRect(110 * K, 10 * K, .5 * K, 4 * K);
     q.text('контрольный отрезок 100 мм', 114, 13.5, 3);
     pages.push(q.c);
-  }
+  });
   download(base() + '_shiny.pdf', pdf(pages));
-  say(`PDF шин готов, страниц: ${pages.length}. Печатать в масштабе 100%.`);
+  say(`PDF шин готов, листов: ${pages.length}, островков: ${items.length}. Каждый островок целиком на листе и подписан группами. Печатать в масштабе 100%.`);
 }
 $('busSvg').onclick = busSVG;
 $('busDxf').onclick = busDXF;
