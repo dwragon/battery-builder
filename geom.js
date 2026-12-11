@@ -836,7 +836,29 @@ function brickGroups(cells, nb, S, P) {
   return group.map(v => v < 0 ? -1 : remap.get(v));
 }
 
-const api = { optimizer, strips, stripPieces, stripShapes, solve, metrics, layout, neighbours, evaluate, autoGroups, factoryGroups, brickGroups, holderMesh, stl, tiles, bbox, inPoly };
+/* Быстрая оценка запаса по качеству: короткий отжиг от стартовой раскладки и подсчёт
+   «слабых переходов» (между соседними группами меньше min(2, P) контактов, то есть шейки,
+   где вся серия держится на одной перемычке). Нужна «Минимизации», чтобы не оставлять
+   корпус, в котором банки формально влезли, но цепочка идёт по одной линии. */
+function quickWeak(cells, m, pack, S, P, start, iters = 250000) {
+  if (S < 2) return 0;
+  const nb = neighbours(cells, m, pack), pos = cells.map(c => ({ x: c.x, y: c.y }));
+  const u = cells.filter((_, i) => start[i] >= 0);
+  const mx = u.reduce((t, c) => t + c.x, 0) / u.length, my = u.reduce((t, c) => t + c.y, 0) / u.length;
+  const cost = cells.map(c => Math.hypot(c.x - mx, c.y - my) / m.px);
+  const need = Math.min(2, P);
+  let best = Infinity;
+  for (let seed = 1; seed <= 2; seed++) {
+    const o = optimizer(nb, S, P, start, seed, cost, { pos });
+    o.run(iters, 30, .3);
+    const e = evaluate(o.best(), S, P, nb);
+    best = Math.min(best, e.links.filter(x => x < need).length + e.broken.length * 5);
+    if (!best) break;
+  }
+  return best;
+}
+
+const api = { optimizer, quickWeak, strips, stripPieces, stripShapes, solve, metrics, layout, neighbours, evaluate, autoGroups, factoryGroups, brickGroups, holderMesh, stl, tiles, bbox, inPoly };
 root.Geom = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

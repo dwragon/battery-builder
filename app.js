@@ -1135,20 +1135,22 @@ function fitCase() {
   // масштаб годится, если влезают все банки и плата, а стартовая раскладка групп
   // рабочая: группы связны и между соседними группами есть контакт. Иначе на
   // плотном краю «минимум» даёт корпус, в котором группы не собираются.
-  const okK = (kx, ky = kx) => {
+  const probe = (kx, ky = kx) => {
     applyK(kx, ky);
     const P = outline();
-    if (!clampBms(P)) return false;
+    if (!clampBms(P)) return null;
     // считаем так же, как в recompute: плата «в плоскости» и «сбоку» вырезает место
     let keep2 = s.bmsPos === 'plane' ? { x: s.bmsX, y: s.bmsY, w: s.bl, h: s.bw, a: s.bang } : null;
     let L2 = Geom.layout(s, P, keep2);
     if (onSide() && L2.cells.some(c => underBms(c))) {
       L2 = Geom.layout(s, P, { x: s.bmsX, y: s.bmsY, w: s.bl, h: s.bt, a: s.bang });
     }
-    if (L2.cells.length < need) return false;
+    if (L2.cells.length < need) return null;
     const g = groupsFor(L2), e = Geom.evaluate(g, s.S, s.P, Geom.neighbours(L2.cells, L2.m, s.pack));
-    return !e.wrong.length && (s.allowSplit || !e.broken.length) && !e.links.some(n => !n);
+    if (e.wrong.length || (!s.allowSplit && e.broken.length) || e.links.some(n => !n)) return null;
+    return { L2, g };
   };
+  const okK = (kx, ky = kx) => !!probe(kx, ky);
   let lo = 0.1, hi = 1;
   if (!okK(hi)) { // даже текущий не годится (например, BMS снаружи) — растим шагом 5%
     do { lo = hi; hi *= 1.05; } while (hi < 3 && !okK(hi));
@@ -1176,6 +1178,18 @@ function fitCase() {
       if (k[0] * k[1] < best[0] * best[1] - 1e-6) best = k;
     }
     [kx, ky] = best;
+  }
+  // Минимальный по числу мест корпус бывает «с шейками»: у острого угла треугольника цепочка
+  // идёт в одну линию и держится на одной перемычке. Если после короткого отжига остаются
+  // слабые переходы, понемногу (до +20%) увеличиваем корпус, пока они не исчезнут.
+  if (s.S > 1) {
+    const weakAt = (ax, ay) => { const r = probe(ax, ay); return r ? Geom.quickWeak(r.L2.cells, r.L2.m, s.pack, s.S, s.P, r.g) : Infinity; };
+    let w = weakAt(kx, ky), bk = [kx, ky];
+    for (let i = 1; i <= 13 && w > 0; i++) {
+      const f = Math.pow(1.015, i), w2 = weakAt(kx * f, ky * f);
+      if (w2 < w) { w = w2; bk = [kx * f, ky * f]; }
+    }
+    [kx, ky] = bk;
   }
   applyK(kx, ky); clampBms(outline());
   manual = null;
