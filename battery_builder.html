@@ -236,6 +236,8 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <div style="color:var(--dim);font-size:12px">Плата над торцами банок: снизу сплошной изоляционный лист (электрокартон, EVA), между ним и платой — стойки. «Стойки в корпусе» печатает четыре стойки под винты М3 в дне или крышке.</div>
 </div>
 <div class="btns"><button id="brot">Повернуть BMS на 90°</button></div>
+<label>Запас балансировочного провода, мм<input type="number" id="balSlack" min="0" step="5"></label>
+<label>Показывать балансировочные провода<input type="checkbox" id="balWires"></label>
 <label>B−/C− на плате<select id="bmsNeg"><option value="left">слева</option><option value="right">справа</option><option value="top">сверху</option><option value="bottom">снизу</option></select></label>
 <div style="color:var(--dim);font-size:12px">С какой стороны платы стоят минусовые площадки B−/C−. Минус сборки (группа 1) подводится к этой стороне, плюс — к противоположной.</div>
 <label>Контакты к BMS<input type="checkbox" id="contactsToBms"></label>
@@ -293,7 +295,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <button data-view="top" class="on">Верх</button><button data-view="bot">Низ</button><button data-view="3d">3D</button><button data-view="stl">Холдер</button><button data-view="case">Корпус</button>
 <span class="sp"></span>
 <span id="tools"><button data-tool="move" class="on">Двигать</button> <button data-tool="edit">Контур и размеры</button> <button data-tool="draw">Рисовать контур</button> <button data-tool="paint">Назначать группы</button> <button data-tool="bms">Поставить BMS</button> <button data-tool="ruler">Рулетка</button></span>
-<span id="caseTools" hidden><button data-casetool="view" class="on">Осмотр</button> <button data-casetool="cut">Вырез</button> <button data-casetool="ear">Ушко</button></span>
+<span id="caseTools" hidden><button data-casetool="view" class="on">Осмотр</button> <button data-casetool="cut">Вырез</button> <button data-casetool="ear">Ушко</button> <button data-casetool="bms">БМС</button></span>
 <span id="leadTools" hidden><button data-lead="minus">Контакты B−/C−</button> <button data-lead="bal">Балансировка</button> <button id="leadClear">Снять метки</button></span>
 <label id="paintBox" hidden style="margin:0">группа<input type="number" id="pg" min="0" value="1" style="width:64px"></label>
 <span id="packTools"><button id="auto" title="Быстрая расстановка змейкой">Простая расстановка</button>
@@ -9493,7 +9495,7 @@ const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15,
   pack: 'hex', layout: 'smart', allowSplit: false, hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
   c_profile: 'hailong', c_taper: 1.4, c_tilt: 22, c_tiltAxis: 'x', c_cutFit: 0.3, c_marks: true,
   c_wall: 2.4, c_floorT: 2.4, c_lidT: 2.4, c_corner: 10, c_fillet: 2.4, c_inflate: 0, c_split: 0.82, c_joint: 'lap', c_lip: 6, c_jClr: 0.2, c_screws: true, c_screwD: 3, c_boss: 8, c_screwStep: 0, c_bedOn: true, c_jLap: 8, c_autoDepth: true, c_explode: false, c_section: false, c_cuts: '', c_ears: '',
-  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsNeg: 'left', leadMinus: null, leadBal: null, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all',
+  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsNeg: 'left', leadMinus: null, leadBal: null, balSlack: 25, balWires: true, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all',
   busW: 8, busPad: 10, busHole: 0, busShow: false, cons: [] };
 let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
@@ -9814,6 +9816,7 @@ function stats() {
     if (bbD > L.m.px * 2.5) add(`B− и B+ разнесены на ≈${fmt(bbD)} мм — силовой провод пойдёт через всю сборку. Развёрните раскладку или переставьте группы вручную.`);
     else add(`B− и B+ рядом (≈${fmt(bbD)} мм) — силовой провод короткий.`, 'ok');
   }
+  if (have >= need && s.leadBal) { const ws = wireSummary(); if (ws) add(`Балансировочные провода: самый длинный B${ws.max.i} — ${fmt(ws.max.total)} мм (с запасом ${fmt(+s.balSlack || 0)}), всего ${fmt(ws.sum / 1000, 2)} м на ${ws.w.length} жил.`, 'ok'); }
   $('warn').innerHTML = W.join('');
   const pieces = stripPiecesCount();
   const rows = [
@@ -9860,6 +9863,53 @@ function leadLengths() {
   };
   const a = cen(0), b = cen(s.S - 1);
   return a && b ? { minus: Math.hypot(a.x - pads.minus.x, a.y - pads.minus.y), plus: Math.hypot(b.x - pads.plus.x, b.y - pads.plus.y) } : null;
+}
+
+/* Балансировочные провода: от отвода B0…BS до разъёма. Координаты — в системе сборки (z от −len/2 до +len/2). */
+const caseOff = () => caseRes && caseRes.info ? caseRes.info.tb + (caseRes.depth || s.depth) / 2 : 0;
+function leadZ(p) { return p && p.z != null ? p.z : s.len / 2 + 5; }
+function nearestOnOutline(x, y) {
+  let best = null;
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2)), px = a.x + t * dx, py = a.y + t * dy, d = Math.hypot(x - px, y - py);
+    if (!best || d < best.d) best = { d, x: px, y: py };
+  });
+  return best;
+}
+function tapPoint(i) {
+  const S = s.S, H = s.len / 2 + s.stripT / 2;
+  const gi = i === 0 ? 0 : i - 1, gj = i === 0 ? 0 : i === S ? S - 1 : i;      // группы по обе стороны отвода (0-based)
+  const ids = [], seen = new Set();
+  const take = k => { if (!seen.has(k)) { seen.add(k); ids.push(k); } };
+  if (i === 0 || i === S) { group.forEach((v, k) => { if (v === gi) take(k); }); }
+  else group.forEach((v, k) => { if (v === gi && nb[k].some(j => group[j] === gj)) take(k); else if (v === gj && nb[k].some(j => group[j] === gi)) take(k); });
+  if (!ids.length) group.forEach((v, k) => { if (v === gi || v === gj) take(k); });
+  if (!ids.length) return null;
+  const x = ids.reduce((t, k) => t + L.cells[k].x, 0) / ids.length, y = ids.reduce((t, k) => t + L.cells[k].y, 0) / ids.length;
+  const bottom = i === 0 ? false : i === S ? !!(S % 2) : !!(i % 2);
+  return [x, y, bottom ? -H : H];
+}
+function balanceWires() {
+  const c = s.leadBal;
+  if (!c || !L || !group.length) return null;
+  const C = [c.x, c.y, leadZ(c)], H = s.len / 2, side = C[2] > H ? 1 : C[2] < -H ? -1 : 0;
+  const out = [];
+  for (let i = 0; i <= s.S; i++) {
+    const T = tapPoint(i); if (!T) continue;
+    const ts = T[2] > 0 ? 1 : -1;
+    let path;
+    if (side === ts) path = [T, [C[0], C[1], T[2]], C];
+    else { const E = nearestOnOutline(C[0], C[1]); path = [T, [E.x, E.y, T[2]], [E.x, E.y, C[2]], C]; }
+    let len = 0; for (let k = 1; k < path.length; k++) len += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1], path[k][2] - path[k - 1][2]);
+    out.push({ i, path, len, total: len + (+s.balSlack || 0) });
+  }
+  return out;
+}
+function wireSummary() {
+  const w = balanceWires(); if (!w || !w.length) return null;
+  const mx = w.reduce((m, x) => x.total > m.total ? x : m, w[0]);
+  return { w, max: mx, sum: w.reduce((t, x) => t + x.total, 0) };
 }
 
 /* медные островки на 2D: те же контуры, что пойдут в PDF/SVG/DXF */
@@ -10084,6 +10134,7 @@ function paint() {
   }
   $('hint').textContent = view === 'case'
     ? (caseTool === 'view' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг. Клик по метке В…/У… показывает её строку в списке.'
+      : caseTool === 'bms' ? 'Клик по корпусу — поставить B−/C− или разъём балансировки; провода и длины считаются сразу.'
       : caseTool === 'cut' ? 'Клик по стенке или крышке — вырез из списка. Вращение — Shift+тянуть.'
       : 'Клик по стенке — ушко крепления. Вращение — Shift+тянуть.')
     : view === '3d' || view === 'stl' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг.'
@@ -10809,17 +10860,34 @@ function overlay3d(w, h) {
     ctx.beginPath(); ctx.arc(q[0], q[1], 9, 0, 7); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(q[0] - 15, q[1]); ctx.lineTo(q[0] - 4, q[1]); ctx.moveTo(q[0] + 4, q[1]); ctx.lineTo(q[0] + 15, q[1]); ctx.stroke();
   }
+  { const off = caseOff();
+    drawWires3d(C, off);
+    if (s.leadMinus && s.leadMinus.z != null) badge3d(C, [s.leadMinus.x, s.leadMinus.y, s.leadMinus.z + off], 'B−/C−', '#e0554b', 0);
+    if (s.leadBal && s.leadBal.z != null) badge3d(C, [s.leadBal.x, s.leadBal.y, s.leadBal.z + off], 'БАЛ', '#4caf6d', 0); }
   if (!s.c_marks) return;
   for (const e of caseRes.info.sides) if (front(e.ln)) badge3d(C, e.lp, String(e.i), '#f2a33a', 0);
   for (const m of caseRes.info.marks) if (front(m.n)) badge3d(C, m.p, m.label, m.kind === 'ear' ? '#7ec8ff' : '#ffe08a', -15);
 }
 /* метки контактов B−/C− и балансировки на 3D-виде сборки */
+function drawWires3d(C, off) {
+  if (!s.balWires || !s.leadBal) return;
+  const ws = wireSummary(); if (!ws) return;
+  ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  for (const wr of ws.w) {
+    ctx.strokeStyle = wr.i === ws.max.i ? '#ffd24a' : 'rgba(95,214,130,.9)';
+    ctx.beginPath(); wr.path.forEach((p, k) => { const q = C.pr([p[0], p[1], p[2] + off]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke();
+    const t = C.pr([wr.path[0][0], wr.path[0][1], wr.path[0][2] + off]);
+    ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(t[0], t[1], 2.4, 0, 7); ctx.fill();
+  }
+  const m = ws.max, t = C.pr([m.path[0][0], m.path[0][1], m.path[0][2] + off]);
+  badge3d(C, [m.path[0][0], m.path[0][1], m.path[0][2] + off], `B${m.i}: ${Math.round(m.total)} мм`, '#ffd24a', -14);
+}
 function overlayLeads3d(w, h) {
   if (!scene) return;
   const C = cam3d(w, h, scene.center, scene.size);
-  const z = s.len / 2 + 5;
-  if (s.leadMinus) badge3d(C, [s.leadMinus.x, s.leadMinus.y, z], 'B−/C−', '#e0554b', 0);
-  if (s.leadBal) badge3d(C, [s.leadBal.x, s.leadBal.y, z], 'БАЛ', '#4caf6d', 0);
+  if (s.leadMinus) badge3d(C, [s.leadMinus.x, s.leadMinus.y, leadZ(s.leadMinus)], 'B−/C−', '#e0554b', 0);
+  if (s.leadBal) badge3d(C, [s.leadBal.x, s.leadBal.y, leadZ(s.leadBal)], 'БАЛ', '#4caf6d', 0);
+  drawWires3d(C, 0);
 }
 /* клик по 3D-сборке: точка на банках или плате */
 function pickPack3d(mx, my) {
@@ -10837,7 +10905,7 @@ function pickPack3d(mx, my) {
       T[3] = p[i][0]; T[4] = p[i][1]; T[5] = p[i][2];
       T[6] = p[i + 1][0]; T[7] = p[i + 1][1]; T[8] = p[i + 1][2];
       const t = rayTri(o, d, T, 0);
-      if (t !== null && t > bt) { bt = t; hit = { x: o[0] + d[0] * t, y: o[1] + d[1] * t }; }
+      if (t !== null && t > bt) { bt = t; hit = { x: o[0] + d[0] * t, y: o[1] + d[1] * t, z: o[2] + d[2] * t }; }
     }
   }
   return hit;
@@ -10854,7 +10922,7 @@ function placeContact(p) {
   const what = leadTool;
   if (!what) return;
   const inside = Geom.inPoly({ x: p.x, y: p.y }, poly);
-  if (what === 'minus') s.leadMinus = { x: p.x, y: p.y }; else s.leadBal = { x: p.x, y: p.y };
+  const pt = { x: p.x, y: p.y, z: p.z != null ? Math.max(-s.len / 2 - s.bt - 6, Math.min(s.len / 2 + s.bt + 6, p.z)) : undefined }; if (what === 'minus') s.leadMinus = pt; else s.leadBal = pt;
   LOG('контакты', (what === 'minus' ? 'B−/C−' : 'балансировка') + ' · ' + Math.round(p.x) + '×' + Math.round(p.y) + (inside ? '' : ' (вне контура)'));
   leadTool = null;
   document.querySelectorAll('[data-lead]').forEach(b => b.classList.remove('on'));
@@ -10877,6 +10945,10 @@ function openPick(hit, mx, my) {
   if (caseTool === 'cut') {
     for (const [id, k] of Object.entries(CUT_KINDS))
       btn(k[0] + (k[1] === 'round' ? '' : ` · ${fmt(k[2])}×${fmt(k[3] || k[2])}`), () => addCut(hit, id));
+  } else if (caseTool === 'bms') {
+    btn('B−/C− здесь', () => placeLead3d('leadMinus', hit));
+    btn('Балансировочный разъём здесь', () => placeLead3d('leadBal', hit));
+    if (s.leadMinus || s.leadBal) btn('Снять обе метки', () => { s.leadMinus = null; s.leadBal = null; closePick(); persist(); recompute(); say('Метки BMS сняты.'); });
   } else btn('Ушко крепления здесь', () => addEar(hit));
   btn('Отмена', closePick);
   $('pick').hidden = false;
@@ -10884,6 +10956,15 @@ function openPick(hit, mx, my) {
   $('pick').style.left = Math.min(Math.max(6, mx + 8), Math.max(6, r.width - pw - 6)) + 'px';
   $('pick').style.top = Math.min(Math.max(6, my - 16), Math.max(6, r.height - ph - 6)) + 'px';
   draw();
+}
+/* метка BMS по клику на корпусе: в системе сборки (вычитаем сдвиг сборки в корпусе) */
+function placeLead3d(key, hit) {
+  const z = hit.p[2] - caseOff();
+  s[key] = { x: hit.p[0], y: hit.p[1], z, face: hit.face, edge: hit.edge };
+  closePick(); persist(); recompute();
+  LOG('контакты', (key === 'leadMinus' ? 'B−/C−' : 'балансировка') + ' на корпусе · ' + hit.face + (hit.edge ? ' ' + hit.edge : '') + ' · ' + Math.round(hit.p[0]) + '×' + Math.round(hit.p[1]) + ' z ' + Math.round(z));
+  const ws = key === 'leadBal' ? wireSummary() : null;
+  say(key === 'leadMinus' ? 'B−/C− отмечены на корпусе.' : 'Разъём балансировки отмечен.' + (ws ? ` Самый длинный провод B${ws.max.i}: ${fmt(ws.max.total)} мм.` : ''));
 }
 function addCut(hit, kind) {
   const line = hit.face === 'side' ? `side ${hit.edge} ${Math.round(hit.u)} ${Math.round(hit.v)} ${kind}`
@@ -11231,10 +11312,12 @@ $('xp').onclick = () => {
   pages.push(p.c);
   p = page();
   p.text('Порядок соединения и балансировочные провода', 10, 15, 5, true);
+  const wsum = wireSummary(), wl = {}; if (wsum) wsum.w.forEach(x => wl[x.i] = x.total);
+  if (wsum) p.text(`Длины с запасом ${fmt(+s.balSlack || 0)} мм; самый длинный B${wsum.max.i} — ${fmt(wsum.max.total)} мм, всего ${fmt(wsum.sum / 1000, 2)} м`, 10, 21, 3.4, true);
   for (let i = 0; i <= s.S && i < 80; i++) {
     const where = i === 0 ? 'B0 (B−): минус группы 1, сверху' : i === s.S ? `B${i} (B+): плюс группы ${i}, ${i % 2 ? 'снизу' : 'сверху'}`
       : `B${i}: стык групп ${i} и ${i + 1}, ${i % 2 ? 'снизу' : 'сверху'}, ≈${fmt(i * s.vnom, 1)} В от B0`;
-    p.text(where, 10 + (i > 40 ? 100 : 0), 25 + (i % 41) * 6, 3.4);
+    p.text(where + (wl[i] != null ? ` — провод ${fmt(wl[i])} мм` : ''), 10 + (i > 40 ? 100 : 0), 27 + (i % 41) * 6, 3.4);
   }
   pages.push(p.c);
   // шаблон 1:1
