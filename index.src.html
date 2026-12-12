@@ -10,6 +10,12 @@
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,Segoe UI,sans-serif;display:grid;grid-template-columns:320px 1fr 290px;height:100vh;overflow:hidden}
 aside{background:var(--panel);overflow:auto;padding:10px;border-right:1px solid var(--line)}
 aside.r{border:0;border-left:1px solid var(--line)}
+body.noL{grid-template-columns:0 1fr 290px}body.noR{grid-template-columns:320px 1fr 0}body.noL.noR{grid-template-columns:0 1fr 0}
+body>aside:not(.r){grid-column:1}body>main{grid-column:2}body>aside.r{grid-column:3}
+body.noL>aside:not(.r),body.noR>aside.r{display:none}
+#tgL,#tgR{min-width:34px}#tgR{margin-left:auto}#tgL.off,#tgR.off{opacity:.55}
+#dimTitle{cursor:pointer;user-select:none}#dimTitle::after{content:' ▾';color:var(--dim)}
+#dim.min #dimTitle::after{content:' ▸'}#dim.min>*:not(#dimTitle){display:none!important}
 details{border-bottom:1px solid var(--line);padding:4px 0}
 summary{cursor:pointer;font-weight:600;padding:5px 0}
 label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0;color:var(--dim)}
@@ -292,16 +298,17 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 
 <main>
 <div class="bar">
-<button data-view="top" class="on">Верх</button><button data-view="bot">Низ</button><button data-view="3d">3D</button><button data-view="stl">Холдер</button><button data-view="case">Корпус</button>
+<button id="tgL" title="Свернуть/развернуть левую панель">◧</button> <button data-view="top" class="on">Верх</button><button data-view="bot">Низ</button><button data-view="3d">3D</button><button data-view="stl">Холдер</button><button data-view="case">Корпус</button>
 <span class="sp"></span>
 <span id="tools"><button data-tool="move" class="on">Двигать</button> <button data-tool="edit">Контур и размеры</button> <button data-tool="draw">Рисовать контур</button> <button data-tool="paint">Назначать группы</button> <button data-tool="bms">Поставить BMS</button> <button data-tool="ruler">Рулетка</button></span>
 <span id="caseTools" hidden><button data-casetool="view" class="on">Осмотр</button> <button data-casetool="cut">Вырез</button> <button data-casetool="ear">Ушко</button> <button data-casetool="bms">БМС</button></span>
-<span id="leadTools" hidden><button data-lead="minus">Контакты B−/C−</button> <button data-lead="bal">Балансировка</button> <button id="leadClear">Снять метки</button></span>
+<span id="leadTools" hidden><button data-lead="minus">B−</button> <button data-lead="cm">C−</button> <button data-lead="bal">Балансировка</button> <button id="leadClear">Снять метки</button></span>
 <label id="paintBox" hidden style="margin:0">группа<input type="number" id="pg" min="0" value="1" style="width:64px"></label>
 <span id="packTools"><button id="auto" title="Быстрая расстановка змейкой">Простая расстановка</button>
 <button id="smart" title="Максимум контактов между группами и внутри них">Умная расстановка</button>
 <label style="margin:0">лента<select id="strip"><option value="all">все контакты</option><option value="eco">экономно</option></select></label></span>
 <span id="drawBox" hidden>длина <input type="number" id="dl" style="width:80px"> угол° <input type="number" id="da" value="0" style="width:70px"> <button id="dadd">Добавить сторону</button> <button id="dend">Замкнуть</button></span>
+<button id="tgR" title="Свернуть/развернуть правую панель (результаты)">◨</button>
 </div>
 <div id="wrap"><canvas id="gl" hidden></canvas><canvas id="cv"></canvas>
 <div id="dim" hidden>

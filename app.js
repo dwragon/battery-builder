@@ -6,7 +6,7 @@ const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15,
   pack: 'hex', layout: 'smart', allowSplit: false, hx: 22.6, hy: 22.6, wall: 1, gap: 0, autoAngle: true, fit: 0.15, h: 8, lip: 1.5, lipH: 1, bx: 220, by: 220,
   c_profile: 'hailong', c_taper: 1.4, c_tilt: 22, c_tiltAxis: 'x', c_cutFit: 0.3, c_marks: true,
   c_wall: 2.4, c_floorT: 2.4, c_lidT: 2.4, c_corner: 10, c_fillet: 2.4, c_inflate: 0, c_split: 0.82, c_joint: 'lap', c_lip: 6, c_jClr: 0.2, c_screws: true, c_screwD: 3, c_boss: 8, c_screwStep: 0, c_bedOn: true, c_jLap: 8, c_autoDepth: true, c_explode: false, c_section: false, c_cuts: '', c_ears: '',
-  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsNeg: 'left', leadMinus: null, leadBal: null, balSlack: 25, balWires: true, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all',
+  bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsNeg: 'left', leadMinus: null, leadCm: null, leadBal: null, balSlack: 25, balWires: true, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all',
   busW: 8, busPad: 10, busHole: 0, busShow: false, cons: [] };
 let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
@@ -73,15 +73,30 @@ function bmsPad(edge) {
   return { x: cx + lx * Math.cos(a) - ly * Math.sin(a), y: cy + lx * Math.sin(a) + ly * Math.cos(a) };
 }
 const padOpposite = e => e === 'left' ? 'right' : e === 'right' ? 'left' : e === 'top' ? 'bottom' : 'top';
+/* метки B−, C−, балансировка хранятся в осях платы и едут вместе с ней; без платы — в мировых */
+function leadW(key) {
+  const p = s[key]; if (!p) return null;
+  if (p.lx == null) { if (!bmsCenter()) return p; setLead(key, p); return leadW(key); }
+  const c = bmsCenter(); if (!c) return null;
+  const a = s.bang * Math.PI / 180;
+  return { x: c.x + p.lx * Math.cos(a) - p.ly * Math.sin(a), y: c.y + p.lx * Math.sin(a) + p.ly * Math.cos(a), z: p.z };
+}
+function setLead(key, w) {
+  const c = bmsCenter(), z = w.z != null ? Math.max(-s.len / 2 - s.bt - 6, Math.min(s.len / 2 + s.bt + 6, w.z)) : undefined;
+  if (!c) { s[key] = { x: w.x, y: w.y, z }; return; }
+  const a = -s.bang * Math.PI / 180, dx = w.x - c.x, dy = w.y - c.y;
+  s[key] = { lx: dx * Math.cos(a) - dy * Math.sin(a), ly: dx * Math.sin(a) + dy * Math.cos(a), z };
+}
+const LEAD_INFO = { leadMinus: ['B−', '#e0554b', '#c0392b'], leadCm: ['C−', '#e0a13a', '#b9770e'], leadBal: ['БАЛ', '#4caf6d', '#2c7a4b'] };
 /* где у платы B−/C− (минус) и B+/C+ (плюс); клик по 3D важнее выбора стороны */
 function bmsPads() {
   const neg = bmsPad(s.bmsNeg || 'left'), pl = bmsPad(padOpposite(s.bmsNeg || 'left'));
-  const minus = s.leadMinus || neg, plus = pl || minus;
+  const minus = leadW('leadMinus') || neg, plus = pl || minus;
   if (!minus && !plus) return null;
   return { minus: minus || plus, plus: plus || minus };
 }
 /* выводы к BMS включены и есть куда их вести */
-function leadToBms() { return s.contactsToBms && !!bmsPads(); }
+function leadToBms() { return (s.contactsToBms || !!s.leadMinus) && !!bmsPads(); }
 /* Поставить плату так, чтобы её минусовые площадки были у минуса сборки
    (группа 1), а плюсовые — у плюса (группа S). Перебираем поворот и положение. */
 function placeBmsToMinus() {
@@ -105,7 +120,7 @@ function placeBmsToMinus() {
         s.bmsX = x; s.bmsY = y;
         // плата «в плоскости» и «сбоку» стоит рядом с банками, а не на них
         if ((s.bmsPos === 'plane' || onSide()) && group.some((v, i) => v >= 0 && underBms(L.cells[i]))) continue;
-        const mn = bmsPad(s.bmsNeg), pl = bmsPad(padOpposite(s.bmsNeg));
+        const mn = leadW('leadMinus') || bmsPad(s.bmsNeg), pl = bmsPad(padOpposite(s.bmsNeg));
         // минус чуть важнее, но плюс тоже должен быть рядом: плата садится между концами цепочки
         const d = 1.5 * Math.hypot(mn.x - pm.x, mn.y - pm.y) + Math.hypot(pl.x - pp.x, pl.y - pp.y);
         if (!best || d < best.d) best = { d, x, y, ang };
@@ -380,13 +395,28 @@ function leadLengths() {
 const caseOff = () => caseRes && caseRes.info ? caseRes.info.tb + (caseRes.depth || s.depth) / 2 : 0;
 function leadZ(p) { return p && p.z != null ? p.z : s.len / 2 + 5; }
 function nearestOnOutline(x, y) {
-  let best = null;
+  let best = null, acc = 0;
   poly.forEach((a, i) => {
-    const b = poly[(i + 1) % poly.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+    const b = poly[(i + 1) % poly.length], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1, el = Math.sqrt(l2);
     const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2)), px = a.x + t * dx, py = a.y + t * dy, d = Math.hypot(x - px, y - py);
-    if (!best || d < best.d) best = { d, x: px, y: py };
+    if (!best || d < best.d) best = { d, x: px, y: py, s: acc + t * el };
+    acc += el;
   });
+  best.P = acc;
   return best;
+}
+/* точки контура от s0 до s1 в направлении dir (+1/−1), с вершинами многоугольника */
+function arcPoints(s0, s1, dir) {
+  const n = poly.length, cum = [0];
+  for (let i = 0; i < n; i++) cum.push(cum[i] + Math.hypot(poly[(i + 1) % n].x - poly[i].x, poly[(i + 1) % n].y - poly[i].y));
+  const P = cum[n], at = q => { q = ((q % P) + P) % P; let k = 0; while (k < n - 1 && cum[k + 1] <= q) k++; const l = cum[k + 1] - cum[k] || 1, t = (q - cum[k]) / l, a = poly[k], b = poly[(k + 1) % n]; return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]; };
+  const span = dir > 0 ? (((s1 - s0) % P) + P) % P : (((s0 - s1) % P) + P) % P, pts = [at(s0)];
+  for (let k = 0; k < n; k++) {
+    const rel = dir > 0 ? (((cum[k] - s0) % P) + P) % P : (((s0 - cum[k]) % P) + P) % P;
+    if (rel > 1e-6 && rel < span - 1e-6) pts.push({ rel, p: [poly[k].x, poly[k].y] });
+  }
+  const mid = pts.slice(1).sort((u, v) => u.rel - v.rel).map(o => o.p);
+  return [pts[0], ...mid, at(s1)];
 }
 function tapPoint(i) {
   const S = s.S, H = s.len / 2 + s.stripT / 2;
@@ -401,19 +431,20 @@ function tapPoint(i) {
   const bottom = i === 0 ? false : i === S ? !!(S % 2) : !!(i % 2);
   return [x, y, bottom ? -H : H];
 }
+/* шлейф: от разъёма две магистрали огибают сборку в разные стороны; каждая жила идёт по магистрали
+   до своего отвода и уходит от контура под 90° к контакту. Контакт берёт ближайшую по контуру сторону. */
 function balanceWires() {
-  const c = s.leadBal;
+  const c = leadW('leadBal');
   if (!c || !L || !group.length) return null;
-  const C = [c.x, c.y, leadZ(c)], H = s.len / 2, side = C[2] > H ? 1 : C[2] < -H ? -1 : 0;
-  const out = [];
+  const C = [c.x, c.y, leadZ(c)], Ec = nearestOnOutline(C[0], C[1]), P = Ec.P, out = [];
   for (let i = 0; i <= s.S; i++) {
     const T = tapPoint(i); if (!T) continue;
-    const ts = T[2] > 0 ? 1 : -1;
-    let path;
-    if (side === ts) path = [T, [C[0], C[1], T[2]], C];
-    else { const E = nearestOnOutline(C[0], C[1]); path = [T, [E.x, E.y, T[2]], [E.x, E.y, C[2]], C]; }
+    const Et = nearestOnOutline(T[0], T[1]);
+    const fwd = (((Et.s - Ec.s) % P) + P) % P, dir = fwd <= P - fwd ? 1 : -1;
+    const arc = arcPoints(Ec.s, Et.s, dir).map(p => [p[0], p[1], C[2]]);
+    const path = [C, ...arc, [Et.x, Et.y, T[2]], T].filter((p, k, ar) => !k || Math.hypot(p[0] - ar[k - 1][0], p[1] - ar[k - 1][1], p[2] - ar[k - 1][2]) > 1e-6);
     let len = 0; for (let k = 1; k < path.length; k++) len += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1], path[k][2] - path[k - 1][2]);
-    out.push({ i, path, len, total: len + (+s.balSlack || 0) });
+    out.push({ i, path, len, total: len + (+s.balSlack || 0), dir, branch: Et.d });
   }
   return out;
 }
@@ -510,8 +541,7 @@ function drawPack(c, T, face, opt = {}) {
     });
     if (s.busShow) drawBuses(c, X, Y, bottom, opt);
     if (leadToBms()) drawLeads(c, X, Y);
-    if (s.leadMinus) contactBadge(X, Y, s.leadMinus, 'B−/C−', '#c0392b');
-    if (s.leadBal) contactBadge(X, Y, s.leadBal, 'БАЛ', '#2c7a4b');
+    for (const k in LEAD_INFO) { const w = leadW(k); if (w) contactBadge(X, Y, w, LEAD_INFO[k][0], LEAD_INFO[k][2]); }
   }
   c.textAlign = 'center'; c.textBaseline = 'middle';
   L.cells.forEach((cell, i) => {
@@ -600,6 +630,7 @@ function paint() {
   frame = 0;
   if (!L) return;
   const r = $('wrap').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (r.width < 40 || r.height < 40) return;
   if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
   const solid = view === '3d' || view === 'stl' || view === 'case' || view === 'case';
@@ -645,7 +676,7 @@ function paint() {
   }
   $('hint').textContent = view === 'case'
     ? (caseTool === 'view' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг. Клик по метке В…/У… показывает её строку в списке.'
-      : caseTool === 'bms' ? 'Клик по корпусу — поставить B−/C− или разъём балансировки; провода и длины считаются сразу.'
+      : caseTool === 'bms' ? 'Клик по корпусу — поставить B−, C− или разъём балансировки (метки едут вместе с платой BMS); провода и длины считаются сразу.'
       : caseTool === 'cut' ? 'Клик по стенке или крышке — вырез из списка. Вращение — Shift+тянуть.'
       : 'Клик по стенке — ушко крепления. Вращение — Shift+тянуть.')
     : view === '3d' || view === 'stl' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг.'
@@ -1373,8 +1404,7 @@ function overlay3d(w, h) {
   }
   { const off = caseOff();
     drawWires3d(C, off);
-    if (s.leadMinus && s.leadMinus.z != null) badge3d(C, [s.leadMinus.x, s.leadMinus.y, s.leadMinus.z + off], 'B−/C−', '#e0554b', 0);
-    if (s.leadBal && s.leadBal.z != null) badge3d(C, [s.leadBal.x, s.leadBal.y, s.leadBal.z + off], 'БАЛ', '#4caf6d', 0); }
+    for (const k in LEAD_INFO) { const w = leadW(k); if (w && w.z != null) badge3d(C, [w.x, w.y, w.z + off], LEAD_INFO[k][0], LEAD_INFO[k][1], 0); } }
   if (!s.c_marks) return;
   for (const e of caseRes.info.sides) if (front(e.ln)) badge3d(C, e.lp, String(e.i), '#f2a33a', 0);
   for (const m of caseRes.info.marks) if (front(m.n)) badge3d(C, m.p, m.label, m.kind === 'ear' ? '#7ec8ff' : '#ffe08a', -15);
@@ -1383,7 +1413,11 @@ function overlay3d(w, h) {
 function drawWires3d(C, off) {
   if (!s.balWires || !s.leadBal) return;
   const ws = wireSummary(); if (!ws) return;
-  ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(220,220,220,.55)'; ctx.lineWidth = 4;
+  for (const d of [1, -1]) { const far = ws.w.filter(x => x.dir === d).reduce((m, x) => !m || x.path.length > 0 && x.len - x.branch > m.len - m.branch ? x : m, null); if (!far) continue;
+    ctx.beginPath(); far.path.slice(0, -2).forEach((p, k) => { const q = C.pr([p[0], p[1], p[2] + off]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); }
+  ctx.lineWidth = 1.6;
   for (const wr of ws.w) {
     ctx.strokeStyle = wr.i === ws.max.i ? '#ffd24a' : 'rgba(95,214,130,.9)';
     ctx.beginPath(); wr.path.forEach((p, k) => { const q = C.pr([p[0], p[1], p[2] + off]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke();
@@ -1396,8 +1430,7 @@ function drawWires3d(C, off) {
 function overlayLeads3d(w, h) {
   if (!scene) return;
   const C = cam3d(w, h, scene.center, scene.size);
-  if (s.leadMinus) badge3d(C, [s.leadMinus.x, s.leadMinus.y, leadZ(s.leadMinus)], 'B−/C−', '#e0554b', 0);
-  if (s.leadBal) badge3d(C, [s.leadBal.x, s.leadBal.y, leadZ(s.leadBal)], 'БАЛ', '#4caf6d', 0);
+  for (const k in LEAD_INFO) { const w = leadW(k); if (w) badge3d(C, [w.x, w.y, leadZ(w)], LEAD_INFO[k][0], LEAD_INFO[k][1], 0); }
   drawWires3d(C, 0);
 }
 /* клик по 3D-сборке: точка на банках или плате */
@@ -1429,21 +1462,23 @@ function setLeadTool(t) {
 }
 document.querySelectorAll('[data-lead]').forEach(b => b.onclick = () => setLeadTool(leadTool === b.dataset.lead ? null : b.dataset.lead));
 /* поставить метку контакта в точку сборки (x,y) */
+const LEAD_KEY = { minus: 'leadMinus', cm: 'leadCm', bal: 'leadBal' };
 function placeContact(p) {
   const what = leadTool;
   if (!what) return;
+  const key = LEAD_KEY[what], name = LEAD_INFO[key][0];
   const inside = Geom.inPoly({ x: p.x, y: p.y }, poly);
-  const pt = { x: p.x, y: p.y, z: p.z != null ? Math.max(-s.len / 2 - s.bt - 6, Math.min(s.len / 2 + s.bt + 6, p.z)) : undefined }; if (what === 'minus') s.leadMinus = pt; else s.leadBal = pt;
-  LOG('контакты', (what === 'minus' ? 'B−/C−' : 'балансировка') + ' · ' + Math.round(p.x) + '×' + Math.round(p.y) + (inside ? '' : ' (вне контура)'));
+  setLead(key, p);
+  LOG('контакты', name + ' · ' + Math.round(p.x) + '×' + Math.round(p.y) + (inside ? '' : ' (вне контура)'));
   leadTool = null;
   document.querySelectorAll('[data-lead]').forEach(b => b.classList.remove('on'));
   cv.style.cursor = '';
-  recompute();
-  say((what === 'minus' ? 'B−/C−' : 'Балансировка') + ' отмечены.' + (inside ? '' : ' Точка вне контура сборки.'));
+  persist(); recompute();
+  say(name + ' отмечен' + (s.bmsX != null ? ' и закреплён за платой BMS.' : '.'));
 }
 $('leadClear').onclick = () => {
-  s.leadMinus = null; s.leadBal = null; setLeadTool(null); recompute();
-  LOG('контакты', 'метки B−/C− и балансировки сняты'); say('Метки контактов сняты.');
+  s.leadMinus = null; s.leadCm = null; s.leadBal = null; setLeadTool(null); persist(); recompute();
+  LOG('контакты', 'метки B−, C− и балансировки сняты'); say('Метки контактов сняты.');
 };
 function closePick() { pickHit = null; hoverHit = null; $('pick').hidden = true; draw(); }
 function openPick(hit, mx, my) {
@@ -1457,9 +1492,10 @@ function openPick(hit, mx, my) {
     for (const [id, k] of Object.entries(CUT_KINDS))
       btn(k[0] + (k[1] === 'round' ? '' : ` · ${fmt(k[2])}×${fmt(k[3] || k[2])}`), () => addCut(hit, id));
   } else if (caseTool === 'bms') {
-    btn('B−/C− здесь', () => placeLead3d('leadMinus', hit));
+    btn('B− здесь (минус сборки)', () => placeLead3d('leadMinus', hit));
+    btn('C− здесь', () => placeLead3d('leadCm', hit));
     btn('Балансировочный разъём здесь', () => placeLead3d('leadBal', hit));
-    if (s.leadMinus || s.leadBal) btn('Снять обе метки', () => { s.leadMinus = null; s.leadBal = null; closePick(); persist(); recompute(); say('Метки BMS сняты.'); });
+    if (s.leadMinus || s.leadCm || s.leadBal) btn('Снять все метки', () => { s.leadMinus = null; s.leadCm = null; s.leadBal = null; closePick(); persist(); recompute(); say('Метки BMS сняты.'); });
   } else btn('Ушко крепления здесь', () => addEar(hit));
   btn('Отмена', closePick);
   $('pick').hidden = false;
@@ -1470,12 +1506,12 @@ function openPick(hit, mx, my) {
 }
 /* метка BMS по клику на корпусе: в системе сборки (вычитаем сдвиг сборки в корпусе) */
 function placeLead3d(key, hit) {
-  const z = hit.p[2] - caseOff();
-  s[key] = { x: hit.p[0], y: hit.p[1], z, face: hit.face, edge: hit.edge };
+  setLead(key, { x: hit.p[0], y: hit.p[1], z: hit.p[2] - caseOff() });
   closePick(); persist(); recompute();
-  LOG('контакты', (key === 'leadMinus' ? 'B−/C−' : 'балансировка') + ' на корпусе · ' + hit.face + (hit.edge ? ' ' + hit.edge : '') + ' · ' + Math.round(hit.p[0]) + '×' + Math.round(hit.p[1]) + ' z ' + Math.round(z));
+  const name = LEAD_INFO[key][0];
+  LOG('контакты', name + ' на корпусе · ' + hit.face + (hit.edge ? ' ' + hit.edge : '') + ' · ' + Math.round(hit.p[0]) + '×' + Math.round(hit.p[1]));
   const ws = key === 'leadBal' ? wireSummary() : null;
-  say(key === 'leadMinus' ? 'B−/C− отмечены на корпусе.' : 'Разъём балансировки отмечен.' + (ws ? ` Самый длинный провод B${ws.max.i}: ${fmt(ws.max.total)} мм.` : ''));
+  say(name + ' отмечен' + (s.bmsX != null ? ' и едет вместе с платой.' : '.') + (ws ? ` Самый длинный провод B${ws.max.i}: ${fmt(ws.max.total)} мм.` : ''));
 }
 function addCut(hit, kind) {
   const line = hit.face === 'side' ? `side ${hit.edge} ${Math.round(hit.u)} ${Math.round(hit.v)} ${kind}`
@@ -1544,6 +1580,21 @@ function setCaseTool(t) {
   draw();
 }
 document.querySelectorAll('[data-casetool]').forEach(b => b.onclick = () => setCaseTool(b.dataset.casetool));
+/* сворачиваемые панели: левая, правая и окно размеров стороны; состояние помним */
+(function () {
+  let ui = {}; try { ui = JSON.parse(localStorage.getItem('bbui') || '{}'); } catch (e) { }
+  const save = () => { try { localStorage.setItem('bbui', JSON.stringify(ui)); } catch (e) { } };
+  const apply = () => {
+    document.body.classList.toggle('noL', !!ui.noL); document.body.classList.toggle('noR', !!ui.noR);
+    $('tgL').classList.toggle('off', !!ui.noL); $('tgR').classList.toggle('off', !!ui.noR);
+    $('dim').classList.toggle('min', !!ui.dimMin);
+    setTimeout(() => draw(), 0);
+  };
+  $('tgL').onclick = () => { ui.noL = !ui.noL; save(); apply(); };
+  $('tgR').onclick = () => { ui.noR = !ui.noR; save(); apply(); };
+  $('dimTitle').onclick = () => { ui.dimMin = !ui.dimMin; save(); apply(); };
+  apply();
+})();
 $('cBuild').onclick = async () => { await buildCase(); if (view !== 'case') setView('case'); };
 $('cFit').onclick = () => fitCase();
 $('cutKind').innerHTML = Object.entries(CUT_KINDS).map(([id, k]) => `<option value="${id}">${k[0]}</option>`).join('');
@@ -1857,7 +1908,7 @@ $('file').onchange = async e => {
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe($('wrap'));
 else addEventListener('resize', () => draw());
 /* крюк для отладки из консоли и автотестов */
-window.__bb = { s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get tf() { return tf; }, get L() { return L; }, get group() { return group; }, get nb() { return nb; }, get case() { return caseRes; }, get scene() { return scene; } };
+window.__bb = { leadW, setLead, s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get tf() { return tf; }, get L() { return L; }, get group() { return group; }, get nb() { return nb; }, get case() { return caseRes; }, get scene() { return scene; } };
 $('diag').onclick = () => { LOG('журнал', 'открыт вручную'); window.DIAG ? window.DIAG.show('Журнал приложения') : say('Журнал недоступен.'); };
 $('bmsToMinus').onclick = () => {
   if (!bmsOn()) { say('BMS не учитывается.'); return; }
