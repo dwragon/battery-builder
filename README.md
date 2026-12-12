@@ -6,6 +6,20 @@ A planner for battery packs made of cylindrical cells (18650, 21700 and any othe
 
 The whole project is a single HTML file: no installation, no server, no internet. No data is sent anywhere.
 
+## Screenshots
+
+![Main window: layout, groups, strip, BMS, results panel](images/ui_main.png)
+*Main window: honeycomb layout, S/P groups, strip and polarity, BMS, warnings and statistics.*
+
+![3D view with balance wiring](images/3d.png)
+*3D view: groups in colour, B−/C−/balance marks on the BMS, balance wires as a ribbon with 90° branches and the longest wire length.*
+
+![Printable cell holder](images/holder.png)
+*Cell holder generated for printing (STL).*
+
+![Printable case with marks and wires](images/case.png)
+*Case view: slanted-lid profile, cutouts, and the BMS and balance-wire marks.*
+
 ## Getting started
 
 Open `battery_builder.html` in a modern browser. Enable hardware acceleration for smooth 3D.
