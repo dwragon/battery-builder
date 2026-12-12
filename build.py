@@ -8,6 +8,7 @@ import os
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PARTS = {
+    '/*I18N*/': ['i18n_en.js', 'i18n.js'],
     '/*LIBS*/': 'vendor/libs.js',
     '/*GEOM*/': 'geom.js',
     '/*GL*/': 'gl.js',
@@ -28,7 +29,7 @@ def main():
     for mark, rel in PARTS.items():
         if mark not in html:
             raise SystemExit('в index.src.html нет метки ' + mark)
-        body = read(rel)
+        body = '\n'.join(read(r) for r in (rel if isinstance(rel, list) else [rel]))
         if '</script' in body:
             raise SystemExit(rel + ': содержит </script, вклеить нельзя')
         html = html.replace(mark, body)

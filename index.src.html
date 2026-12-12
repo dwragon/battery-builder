@@ -13,6 +13,7 @@ aside.r{border:0;border-left:1px solid var(--line)}
 body.noL{grid-template-columns:0 1fr 290px}body.noR{grid-template-columns:320px 1fr 0}body.noL.noR{grid-template-columns:0 1fr 0}
 body>aside:not(.r){grid-column:1}body>main{grid-column:2}body>aside.r{grid-column:3}
 body.noL>aside:not(.r),body.noR>aside.r{display:none}
+#langBox{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px}#langBox select{width:auto;padding:2px 4px}
 #tgL,#tgR{min-width:34px}#tgR{margin-left:auto}#tgL.off,#tgR.off{opacity:.55}
 #dimTitle{cursor:pointer;user-select:none}#dimTitle::after{content:' ▾';color:var(--dim)}
 #dim.min #dimTitle::after{content:' ▸'}#dim.min>*:not(#dimTitle){display:none!important}
@@ -298,7 +299,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 
 <main>
 <div class="bar">
-<button id="tgL" title="Свернуть/развернуть левую панель">◧</button> <button data-view="top" class="on">Верх</button><button data-view="bot">Низ</button><button data-view="3d">3D</button><button data-view="stl">Холдер</button><button data-view="case">Корпус</button>
+<label id="langBox" title="Language / Язык">🌐 <select id="lang"><option value="auto">Auto / Авто</option><option value="ru">Русский</option><option value="en">English</option></select></label> <button id="tgL" title="Свернуть/развернуть левую панель">◧</button> <button data-view="top" class="on">Верх</button><button data-view="bot">Низ</button><button data-view="3d">3D</button><button data-view="stl">Холдер</button><button data-view="case">Корпус</button>
 <span class="sp"></span>
 <span id="tools"><button data-tool="move" class="on">Двигать</button> <button data-tool="edit">Контур и размеры</button> <button data-tool="draw">Рисовать контур</button> <button data-tool="paint">Назначать группы</button> <button data-tool="bms">Поставить BMS</button> <button data-tool="ruler">Рулетка</button></span>
 <span id="caseTools" hidden><button data-casetool="view" class="on">Осмотр</button> <button data-casetool="cut">Вырез</button> <button data-casetool="ear">Ушко</button> <button data-casetool="bms">БМС</button></span>
@@ -347,6 +348,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 </div>
 <div id="msg" style="color:var(--dim)"></div>
 </aside>
+<script id="s-i18n">/*I18N*/</script>
 <script id="s-libs">/*LIBS*/</script>
 <script id="s-geom">/*GEOM*/</script>
 <script>/*GL*/</script>

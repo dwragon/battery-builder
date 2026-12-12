@@ -2,6 +2,7 @@
    сужение к низу, разрез на две половины, замок, винты, вырезы, ушки, стойки BMS,
    деление под стол принтера. Геометрия считается движком manifold (булевы операции
    над 3D-сетками), экспорт: STL и STEP. */
+if (typeof t !== 'function' && typeof require === 'function') require('./i18n.js'); /* в браузере t задаёт i18n.js */
 (function (root) {
 const earcut = root.earcut;
 const hyp = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -76,7 +77,7 @@ function loft(M, ring, levels) {
   }
   const lo = idx[0], hi = idx[idx.length - 1];
   const t1 = earcut(flat(lo), [], 2), t2 = earcut(flat(hi), [], 2);
-  if (t1.length / 3 !== n - 2 || t2.length / 3 !== n - 2) throw new Error('крышка оболочки не триангулировалась');
+  if (t1.length / 3 !== n - 2 || t2.length / 3 !== n - 2) throw new Error(t('крышка оболочки не триангулировалась'));
   for (let t = 0; t < t1.length; t += 3) T.push(lo[t1[t + 2]], lo[t1[t + 1]], lo[t1[t]]);
   for (let t = 0; t < t2.length; t += 3) T.push(hi[t2[t]], hi[t2[t + 1]], hi[t2[t + 2]]);
   // объём со знаком: если обход не тот, разворачиваем все треугольники
@@ -111,9 +112,9 @@ function build(M, P) {
   const pre = inflate ? base2.offset(-inflate, 'Miter', 10) : base2;
   // наружная стенка идёт по контуру, скруглены только углы радиусом R
   const outer2 = pre.offset(-R, 'Miter', 10).offset(R, 'Round', 2, seg);
-  if (outer2.isEmpty()) throw new Error('Контур слишком мал для такого радиуса углов.');
+  if (outer2.isEmpty()) throw new Error(t('Контур слишком мал для такого радиуса углов.'));
   const cavity = outer2.offset(-w, 'Round', 2, seg);
-  if (cavity.isEmpty()) throw new Error('Контур слишком мал для такой стенки.');
+  if (cavity.isEmpty()) throw new Error(t('Контур слишком мал для такой стенки.'));
   const cavPoly = cavity.toPolygons().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0];
   const lost = pre.subtract(outer2).area();
   const sect = Math.abs(base2.area());
@@ -139,15 +140,15 @@ function build(M, P) {
   // скругление рёбер: по низу всегда, по верху только при плоской крышке
   let fTop = Math.max(0, Math.min(P.fillet || 0, tb, tl, R - 0.2));
   const fBot = Math.min(fTop, tb);
-  if (rise > 0.05 && fTop > 0.1) { warn.push(`Наклонная крышка: верхнее ребро без скругления, низ скруглён на ${fBot.toFixed(1)} мм.`); fTop = 0; }
+  if (rise > 0.05 && fTop > 0.1) { warn.push(t`Наклонная крышка: верхнее ребро без скругления, низ скруглён на ${fBot.toFixed(1)} мм.`); fTop = 0; }
   if (fTop < (P.fillet || 0) - 1e-6 && P.fillet > 0 && rise <= 0.05 && fTop < (P.fillet || 0) - 0.05)
-    warn.push(`Скругление рёбер уменьшено до ${fTop.toFixed(1)} мм: оно не может быть больше дна и крышки.`);
+    warn.push(t`Скругление рёбер уменьшено до ${fTop.toFixed(1)} мм: оно не может быть больше дна и крышки.`);
 
   /* сужение к низу: проверяем, что контур не схлопнется и стенка не исчезнет */
   let taper = Math.max(0, Math.min(P.taper || 0, 12));
   const taperMax = Math.max(0, w - 0.8);
   if (taper > taperMax) {
-    warn.push(`Сужение уменьшено с ${taper.toFixed(1)} до ${taperMax.toFixed(1)} мм: у дна стенка ${w} мм стала бы тоньше 0,8 мм.`);
+    warn.push(t`Сужение уменьшено с ${taper.toFixed(1)} до ${taperMax.toFixed(1)} мм: у дна стенка ${w} мм стала бы тоньше 0,8 мм.`);
     taper = taperMax;
   }
   if (taper > 0) {
@@ -159,9 +160,9 @@ function build(M, P) {
       let lo = 0, hi = taper;
       for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
       taper = Math.max(0, lo * 0.95);
-      warn.push(`Сужение уменьшено до ${taper.toFixed(1)} мм: при большем контур складывается.`);
+      warn.push(t`Сужение уменьшено до ${taper.toFixed(1)} мм: при большем контур складывается.`);
     }
-    if (w - taper < 0.9) warn.push(`Сужение ${taper.toFixed(1)} мм при стенке ${w} мм оставит у дна ${(w - taper).toFixed(1)} мм — это тонко.`);
+    if (w - taper < 0.9) warn.push(t`Сужение ${taper.toFixed(1)} мм при стенке ${w} мм оставит у дна ${(w - taper).toFixed(1)} мм — это тонко.`);
   }
 
   const outerPoly = outer2.toPolygons().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0];
@@ -190,11 +191,11 @@ function build(M, P) {
     if (rise > 0.05) {
       const below = (m, c) => m.trimByPlane([-n[0], -n[1], -n[2]], -c);
       outer = below(outer, cTop);
-      if (outer.isEmpty()) throw new Error('наклон срезал корпус на нет');
+      if (outer.isEmpty()) throw new Error(t('наклон срезал корпус на нет'));
     }
   } catch (e) {
     // запасной путь: обычная призма без сужения и наклона
-    warn.push(`Профиль со сужением не построился (${e.message || e}), корпус прямой.`);
+    warn.push(t`Профиль со сужением не построился (${e.message || e}), корпус прямой.`);
     taper = 0; rise = 0; Hmax = H; setPlanes();
     outer = Manifold.extrude(outer2, H);
   }
@@ -203,17 +204,17 @@ function build(M, P) {
   const cavTrim = rise > 0.05 ? cavSolid.trimByPlane([-n[0], -n[1], -n[2]], -cCeil) : cavSolid;
   const shell = outer.subtract(cavTrim);
 
-  if (lost > 1 && lost / sect > 0.01) warn.push(`Скругление углов срезает ${lost.toFixed(0)} мм² контура сборки: уменьшите радиус или увеличьте запас.`);
+  if (lost > 1 && lost / sect > 0.01) warn.push(t`Скругление углов срезает ${lost.toFixed(0)} мм² контура сборки: уменьшите радиус или увеличьте запас.`);
   let out = 0;
   for (const c of P.cells || []) {
     let bad = false;
     for (let k = 0; k < 12 && !bad; k++) bad = !inPoly([c.x + c.r * Math.cos(k / 12 * 6.2832), c.y + c.r * Math.sin(k / 12 * 6.2832)], cavPoly);
     if (bad) out++;
   }
-  if (out) warn.push(`${out} банок выходят за внутреннюю полость: увеличьте зазор до стенок или уменьшите скругление.`);
-  if (w < 1.2) warn.push('Стенка тоньше 1,2 мм: корпус будет хрупким.');
-  if (P.joint === 'lap' && w < 1.6) warn.push('Для замка «шип-паз» нужна стенка не менее 1,6 мм.');
-  if (rise > 0.05 && rise > H * 0.8) warn.push(`Наклон ${rise} мм при высоте ${H} мм: крышка получится сильно скошенной.`);
+  if (out) warn.push(t`${out} банок выходят за внутреннюю полость: увеличьте зазор до стенок или уменьшите скругление.`);
+  if (w < 1.2) warn.push(t('Стенка тоньше 1,2 мм: корпус будет хрупким.'));
+  if (P.joint === 'lap' && w < 1.6) warn.push(t('Для замка «шип-паз» нужна стенка не менее 1,6 мм.'));
+  if (rise > 0.05 && rise > H * 0.8) warn.push(t`Наклон ${rise} мм при высоте ${H} мм: крышка получится сильно скошенной.`);
 
   const zs0 = zOn(cSplit, (bb0[0] + bb0[2]) / 2, (bb0[1] + bb0[3]) / 2);
   const zsMin = Math.min(...[[bb0[0], bb0[1]], [bb0[2], bb0[1]], [bb0[2], bb0[3]], [bb0[0], bb0[3]]].map(p => zOn(cSplit, p[0], p[1])));
@@ -258,7 +259,7 @@ function build(M, P) {
       });
     }
     for (const p of pts) if (!bosses.some(b => hyp(b, p) < rb * 1.6)) bosses.push(p);
-    if (!bosses.length) warn.push('Не удалось разместить винтовые бобышки: контур слишком мал.');
+    if (!bosses.length) warn.push(t('Не удалось разместить винтовые бобышки: контур слишком мал.'));
     const hd = P.screwD, pilot = hd * 0.85, thru = hd + 0.4, headD = hd * 2 + 0.6;
     const cyl = (r, h, z) => Manifold.cylinder(h, r, r, 32).translate([0, 0, z]);
     const at = (m, p) => m.translate([p[0], p[1], 0]);
@@ -278,7 +279,7 @@ function build(M, P) {
         if (rec > 0.5) lidP = lidP.subtract(at(cyl(headD / 2, rec + 0.1, zRoof - rec), p));
       }
     }
-    for (const c of P.cells || []) for (const b of bosses) if (hyp([c.x, c.y], b) < c.r + rb - 0.3) { warn.push('Винтовая бобышка пересекается с банкой: уменьшите диаметр бобышки или поменяйте раскладку.'); break; }
+    for (const c of P.cells || []) for (const b of bosses) if (hyp([c.x, c.y], b) < c.r + rb - 0.3) { warn.push(t('Винтовая бобышка пересекается с банкой: уменьшите диаметр бобышки или поменяйте раскладку.')); break; }
   }
 
   /* стороны контура: всё, что ставится на стенку, считается в этих координатах */
@@ -299,15 +300,15 @@ function build(M, P) {
   /* ушки крепления на нижней половине */
   const marks = [];
   for (const E of P.ears || []) {
-    if (!(E.edge >= 1 && E.edge <= raw.length)) { warn.push(`Ушко: нет стороны ${E.edge}.`); continue; }
-    const e = sides[E.edge - 1], uu = E.u == null || E.u === '' ? e.L / 2 : +E.u, t = E.t || 3.5, ln = E.len || 14, wd = E.w || 22;
-    if (!(uu >= 0 && uu <= e.L)) { warn.push(`Ушко на стороне ${E.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
+    if (!(E.edge >= 1 && E.edge <= raw.length)) { warn.push(t`Ушко: нет стороны ${E.edge}.`); continue; }
+    const e = sides[E.edge - 1], uu = E.u == null || E.u === '' ? e.L / 2 : +E.u, et = E.t || 3.5, ln = E.len || 14, wd = E.w || 22;
+    if (!(uu >= 0 && uu <= e.L)) { warn.push(t`Ушко на стороне ${E.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
     const off = wallOff(0) + ln / 2 - 2;
-    let ear = Manifold.cube([wd, ln + 4, t], true).translate([0, 0, t / 2]);
+    let ear = Manifold.cube([wd, ln + 4, et], true).translate([0, 0, et / 2]);
     ear = place(ear, e, uu, 0, off);
-    const hole = place(Manifold.cylinder(t + 2, (E.d || 5.5) / 2, (E.d || 5.5) / 2, 32, true).translate([0, 0, t / 2]), e, uu, 0, wallOff(0) + ln / 2 + 1);
+    const hole = place(Manifold.cylinder(et + 2, (E.d || 5.5) / 2, (E.d || 5.5) / 2, 32, true).translate([0, 0, et / 2]), e, uu, 0, wallOff(0) + ln / 2 + 1);
     baseP = baseP.add(ear).subtract(hole);
-    marks.push({ kind: 'ear', label: 'У' + (marks.filter(m => m.kind === 'ear').length + 1), p: [e.a[0] + e.d[0] * uu + e.n[0] * off, e.a[1] + e.d[1] * uu + e.n[1] * off, t], n: [e.n[0], e.n[1], 0], side: E.edge, line: E.line });
+    marks.push({ kind: 'ear', label: t('У') + (marks.filter(m => m.kind === 'ear').length + 1), p: [e.a[0] + e.d[0] * uu + e.n[0] * off, e.a[1] + e.d[1] * uu + e.n[1] * off, et], n: [e.n[0], e.n[1], 0], side: E.edge, line: E.line });
   }
 
   /* вырезы */
@@ -316,13 +317,13 @@ function build(M, P) {
     const wc = (C.w || 10) + fit, hc = (C.h || C.w || 10) + fit, rnd = C.shape === 'round';
     let cut, mark;
     if (C.face === 'side') {
-      if (!(C.edge >= 1 && C.edge <= raw.length)) { warn.push(`Вырез: нет стороны ${C.edge}.`); continue; }
+      if (!(C.edge >= 1 && C.edge <= raw.length)) { warn.push(t`Вырез: нет стороны ${C.edge}.`); continue; }
       const e = sides[C.edge - 1], uu = C.u == null || C.u === '' ? e.L / 2 : +C.u, z = C.v == null || C.v === '' ? H / 2 : +C.v, th = w + 12 + taper;
-      if (!(uu >= 0 && uu <= e.L)) { warn.push(`Вырез на стороне ${C.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
-      if (rnd && (uu - wc / 2 < 0 || uu + wc / 2 > e.L)) warn.push(`Круглый вырез Ø${wc.toFixed(0)} на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
-      if (!rnd && (uu - wc / 2 < -0.01 || uu + wc / 2 > e.L + 0.01)) warn.push(`Вырез на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
+      if (!(uu >= 0 && uu <= e.L)) { warn.push(t`Вырез на стороне ${C.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
+      if (rnd && (uu - wc / 2 < 0 || uu + wc / 2 > e.L)) warn.push(t`Круглый вырез Ø${wc.toFixed(0)} на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
+      if (!rnd && (uu - wc / 2 < -0.01 || uu + wc / 2 > e.L + 0.01)) warn.push(t`Вырез на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
       const zTop = zOn(cTop, e.a[0] + e.d[0] * uu, e.a[1] + e.d[1] * uu);
-      if (z - hc / 2 < 0 || z + hc / 2 > zTop) warn.push(`Вырез на стороне ${C.edge} по высоте выходит за стенку (${(z - hc / 2).toFixed(0)}…${(z + hc / 2).toFixed(0)} при 0…${zTop.toFixed(0)} мм).`);
+      if (z - hc / 2 < 0 || z + hc / 2 > zTop) warn.push(t`Вырез на стороне ${C.edge} по высоте выходит за стенку (${(z - hc / 2).toFixed(0)}…${(z + hc / 2).toFixed(0)} при 0…${zTop.toFixed(0)} мм).`);
       const b = rnd ? Manifold.cylinder(th, wc / 2, wc / 2, 40, true).rotate([90, 0, 0]) : Manifold.cube([wc, th, hc], true);
       cut = place(b, e, uu, z, inflate + w / 2);
       mark = [e.a[0] + e.d[0] * uu + e.n[0] * wallOff(z), e.a[1] + e.d[1] * uu + e.n[1] * wallOff(z), z];
@@ -334,12 +335,12 @@ function build(M, P) {
       const b = rnd ? Manifold.cylinder(hh, wc / 2, wc / 2, 40) : Manifold.cube([wc, hc, hh]);
       cut = b.translate([(rnd ? 0 : -wc / 2) + px, (rnd ? 0 : -hc / 2) + py, z1]);
       if (top && (!inPoly([px, py], poly) || !inPoly([px + wc / 2, py], poly) || !inPoly([px, py + hc / 2], poly)))
-        warn.push(`Вырез сверху в точке ${px.toFixed(0)}×${py.toFixed(0)} заходит за контур.`);
+        warn.push(t`Вырез сверху в точке ${px.toFixed(0)}×${py.toFixed(0)} заходит за контур.`);
       mark = [px, py, top ? zTop : 0];
     }
     baseP = baseP.subtract(cut); lidP = lidP.subtract(cut);
     const mn = C.face === 'side' ? [sides[C.edge - 1].n[0], sides[C.edge - 1].n[1], 0] : [0, 0, C.face === 'top' ? 1 : -1];
-    marks.push({ kind: 'cut', label: 'В' + (marks.filter(m => m.kind === 'cut').length + 1), p: mark, n: mn, side: C.edge || 0, face: C.face, line: C.line });
+    marks.push({ kind: 'cut', label: t('В') + (marks.filter(m => m.kind === 'cut').length + 1), p: mark, n: mn, side: C.edge || 0, face: C.face, line: C.line });
   }
 
   /* стойки BMS: плата на банках крепится к потолку (сверху) или к дну (снизу) */
@@ -356,17 +357,17 @@ function build(M, P) {
       if (!inPoly([x, y], cavPoly)) { lostStands++; continue; }
       const zc = zOn(cCeil, x, y);                       // потолок полости в этой точке
       if (top) {
-        if (zc - tb < stand + 2) { warn.push('Стойки BMS не помещаются: полость ниже, чем нужно.'); break; }
+        if (zc - tb < stand + 2) { warn.push(t('Стойки BMS не помещаются: полость ниже, чем нужно.')); break; }
         lidP = lidP.add(Manifold.cylinder(stand + 0.4, rp, rp, 24).translate([x, y, zc - stand]));
         lidP = lidP.subtract(Manifold.cylinder(6, rp * 0.4, rp * 0.4, 16).translate([x, y, zc - stand - 0.2]));
       } else {
         baseP = baseP.add(Manifold.cylinder(stand + 0.4, rp, rp, 24).translate([x, y, tb - 0.2 + 0.4]));
         baseP = baseP.subtract(Manifold.cylinder(6, rp * 0.4, rp * 0.4, 16).translate([x, y, tb + stand - 6]));
         // стойки от дна стоят на пути банок, от потолка — над ними
-        for (const c of P.cells || []) if (Math.hypot(c.x - x, c.y - y) < c.r + rp - 0.3) { warn.push('Стойка BMS от дна попадает на банку: сдвиньте плату.'); break; }
+        for (const c of P.cells || []) if (Math.hypot(c.x - x, c.y - y) < c.r + rp - 0.3) { warn.push(t('Стойка BMS от дна попадает на банку: сдвиньте плату.')); break; }
       }
     }
-    if (lostStands) warn.push(`Стойки BMS вне полости (${lostStands} шт.): плата выходит за контур, стойки не построены.`);
+    if (lostStands) warn.push(t`Стойки BMS вне полости (${lostStands} шт.): плата выходит за контур, стойки не построены.`);
   }
 
   const preview = [{ name: 'base', kind: 'base', mesh: meshOf(baseP) }, { name: 'lid', kind: 'lid', mesh: meshOf(lidP) }];
@@ -383,7 +384,7 @@ function build(M, P) {
       const big = Math.max(...vols), small = Math.min(...vols);
       tiny = Math.min(tiny, small / Math.max(1e-9, big));
       parts.forEach((m, i) => out2.push({ name: `${kind === 'base' ? 'nizh' : 'kryshka'}${'_' + (i + 1) + 'of' + parts.length}`, kind, mesh: meshOf(m) }));
-      warn.push(`${kind === 'base' ? 'Нижняя часть' : 'Крышка'} не помещается на стол: ${parts.length} частей со ступенчатым стыком под клей, самая мелкая — ${(small / big * 100).toFixed(0)} % от крупной.`);
+      warn.push(t`${kind === 'base' ? t('Нижняя часть') : t('Крышка')} не помещается на стол: ${parts.length} частей со ступенчатым стыком под клей, самая мелкая — ${(small / big * 100).toFixed(0)} % от крупной.`);
     } else parts.forEach(m => out2.push({ name: kind === 'base' ? 'nizh' : 'kryshka', kind, mesh: meshOf(m) }));
   }
   info.tinyPart = tiny;
@@ -395,7 +396,7 @@ function splitForBed(M, solid, bed, clr, lap, warn) {
   const { Manifold } = M;
   if (!bed || !bed.on) return [solid];
   const bx = bed.x, by = bed.y;
-  if (!(bx > 20) || !(by > 20)) { warn.push('Стол принтера меньше 20 мм: деление пропущено.'); return [solid]; }
+  if (!(bx > 20) || !(by > 20)) { warn.push(t('Стол принтера меньше 20 мм: деление пропущено.')); return [solid]; }
   const BIG = 1e4, out = [];
   const box = (x0, x1, y0, y1, z0, z1) => Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]);
   const fits = (ex, ey) => (ex <= bx && ey <= by) || (ex <= by && ey <= bx);
@@ -442,7 +443,7 @@ function splitForBed(M, solid, bed, clr, lap, warn) {
   for (const m of out) {
     const b = m.boundingBox();
     if (!fits(b.max[0] - b.min[0], b.max[1] - b.min[1]) && warn)
-      warn.push(`Кусок ${(b.max[0] - b.min[0]).toFixed(0)}×${(b.max[1] - b.min[1]).toFixed(0)} мм не влез на стол ${bx}×${by} — уменьшите нахлёст или добавьте резку.`);
+      warn.push(t`Кусок ${(b.max[0] - b.min[0]).toFixed(0)}×${(b.max[1] - b.min[1]).toFixed(0)} мм не влез на стол ${bx}×${by} — уменьшите нахлёст или добавьте резку.`);
   }
   return out;
 }

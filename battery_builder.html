@@ -13,6 +13,7 @@ aside.r{border:0;border-left:1px solid var(--line)}
 body.noL{grid-template-columns:0 1fr 290px}body.noR{grid-template-columns:320px 1fr 0}body.noL.noR{grid-template-columns:0 1fr 0}
 body>aside:not(.r){grid-column:1}body>main{grid-column:2}body>aside.r{grid-column:3}
 body.noL>aside:not(.r),body.noR>aside.r{display:none}
+#langBox{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px}#langBox select{width:auto;padding:2px 4px}
 #tgL,#tgR{min-width:34px}#tgR{margin-left:auto}#tgL.off,#tgR.off{opacity:.55}
 #dimTitle{cursor:pointer;user-select:none}#dimTitle::after{content:' ▾';color:var(--dim)}
 #dim.min #dimTitle::after{content:' ▸'}#dim.min>*:not(#dimTitle){display:none!important}
@@ -298,7 +299,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 
 <main>
 <div class="bar">
-<button id="tgL" title="Свернуть/развернуть левую панель">◧</button> <button data-view="top" class="on">Верх</button><button data-view="bot">Низ</button><button data-view="3d">3D</button><button data-view="stl">Холдер</button><button data-view="case">Корпус</button>
+<label id="langBox" title="Language / Язык">🌐 <select id="lang"><option value="auto">Auto / Авто</option><option value="ru">Русский</option><option value="en">English</option></select></label> <button id="tgL" title="Свернуть/развернуть левую панель">◧</button> <button data-view="top" class="on">Верх</button><button data-view="bot">Низ</button><button data-view="3d">3D</button><button data-view="stl">Холдер</button><button data-view="case">Корпус</button>
 <span class="sp"></span>
 <span id="tools"><button data-tool="move" class="on">Двигать</button> <button data-tool="edit">Контур и размеры</button> <button data-tool="draw">Рисовать контур</button> <button data-tool="paint">Назначать группы</button> <button data-tool="bms">Поставить BMS</button> <button data-tool="ruler">Рулетка</button></span>
 <span id="caseTools" hidden><button data-casetool="view" class="on">Осмотр</button> <button data-casetool="cut">Вырез</button> <button data-casetool="ear">Ушко</button> <button data-casetool="bms">БМС</button></span>
@@ -347,6 +348,477 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 </div>
 <div id="msg" style="color:var(--dim)"></div>
 </aside>
+<script id="s-i18n">/* Английский словарь интерфейса: ключ — русский текст (пробелы схлопнуты), {} — подставляемое значение. */
+(function (G) {
+G.I18N_EN = {
+  "кабель PG7, Ø12,5": "cable gland PG7, Ø12.5",
+  "кабель PG9, Ø15,2": "cable gland PG9, Ø15.2",
+  "кабель PG11, Ø18,6": "cable gland PG11, Ø18.6",
+  "кнопка Ø12": "button Ø12",
+  "кнопка Ø16": "button Ø16",
+  "кнопка Ø19": "button Ø19",
+  "личинка замка Ø16": "lock cylinder Ø16",
+  "личинка замка Ø19": "lock cylinder Ø19",
+  "ключ-замок 12×16": "key switch 12×16",
+  "дисплей 60×25": "display 60×25",
+  "БАЛ": "BAL",
+  "Умная расстановка": "Smart placement",
+  "раскладка": "layout",
+  "{}S{}P · {} {} · ячеек {} · {}": "{}S{}P · {} {} · cells {} · {}",
+  "Слишком большой корпус для такой мелкой решётки.": "The case is too large for such a fine grid.",
+  "Корпус:": "Case:",
+  "Не помещается: нужно {}, мест {}. Не хватает {}.": "Does not fit: need {}, slots {}. Short by {}.",
+  "Помещается: {} банок, свободных мест {}.": "Fits: {} cells, free slots {}.",
+  "BMS выходит за контур корпуса: передвиньте или поверните её.": "The BMS sticks out of the case outline: move or rotate it.",
+  "BMS лежит на торцах банок: под платой изоляционный лист {} мм, между ним и платой {} мм.": "The BMS lies on the cell ends: insulation sheet {} mm under the board, {} mm between it and the board.",
+  "Стойки М3 напечатаются в корпусе.": "M3 standoffs will be printed in the case.",
+  "Стойки в корпусе выключены — плату крепите отдельно.": "Case standoffs are off — mount the board separately.",
+  "Изоляция {} мм толще зазора под платой {} мм: плата ляжет на изоляцию с натягом.": "Insulation {} mm is thicker than the gap under the board {} mm: the board will sit on the insulation with an interference fit.",
+  "BMS прижата к боковинам банок: проложите сплошной электрокартон или тонкий текстолит. Ножки на плате могут проткнуть термоусадку, а под ней минус банки.": "The BMS is pressed against the cell sides: lay solid fish paper or thin FR4 under it. Board pins can pierce the shrink wrap, and the cell negative is underneath.",
+  "Плата шириной {} мм выступает за длину банки {} мм.": "Board width {} mm sticks out past the cell length {} mm.",
+  "BMS пересекается с банками: передвиньте плату.": "The BMS overlaps the cells: move the board.",
+  "Не хватает глубины: сборке нужно ≈{} мм, есть {}.": "Not enough depth: the assembly needs ≈{} mm, available {}.",
+  "В группах не {} банок: {}.": "Groups do not have {} cells each: {}.",
+  "Группы разорваны (банки не соседние): {}. Разрывы разрешены галочкой.": "Groups are broken (cells not adjacent): {}. Gaps are allowed by the checkbox.",
+  "Группы разорваны (банки не соседние): {}. Включите «Разрывать группы» в «Компоновке» или нажмите «Умная расстановка».": "Groups are broken (cells not adjacent): {}. Enable \"Allow broken groups\" in \"Layout\" or press \"Smart placement\".",
+  "Нет прямого контакта между группами: {}. Нужна перемычка проводом.": "No direct contact between groups: {}. A wire jumper is needed.",
+  "Слабый переход (контактов меньше {}), усильте ленту: {}.": "Weak link (fewer than {} contacts), strengthen the strip: {}.",
+  "Серия: каждый переход {}–{} контактов из {} возможных.": "Series: each link has {}–{} contacts out of {} possible.",
+  "«Каждая с каждой» при 4P+ в сотах невозможна геометрически — банки уложены максимально плотно.": "\"Every cell to every cell\" at 4P+ is geometrically impossible in a honeycomb — cells are packed as tightly as possible.",
+  "В сетке «каждая с каждой» при 3P+ невозможна — банки уложены в плотный блок.": "\"Every cell to every cell\" at 3P+ is impossible in a grid — cells are packed in a dense block.",
+  "Параллельные контакты: {} из {}, минимум {} из {} соседей у банки.{}": "Parallel contacts: {} of {}, at least {} of {} neighbours per cell.{}",
+  "Между соседними банками до {} В. Обязательны изоляционные прокладки под лентой и между рядами.": "Up to {} V between neighbouring cells. Insulating spacers are required under the strip and between rows.",
+  "Ток на банку {} А выше допустимых {} А.": "Cell current {} A exceeds the allowed {} A.",
+  "Модуль холдера мал для такой банки и стенки: кольца пересекают соседние места.": "The holder module is too small for this cell and wall: the rings overlap neighbouring slots.",
+  "Стенка тоньше 0,8 мм: при сопле 0,4 мм это один проход, деталь будет хрупкой.": "Wall thinner than 0.8 mm: with a 0.4 mm nozzle that is a single pass and the part will be fragile.",
+  "Между банками всего {} мм. При повреждении термоусадки корпуса банок (это минус) могут замкнуться.": "Only {} mm between cells. If the shrink wrap is damaged, the cell cans (negative) can short.",
+  "Минус сборки далеко от B−/C− ({} мм): нажмите «Поставить плату к минусу» или смените сторону B−/C−.": "The pack negative is far from B−/C− ({} mm): press \"Place board at negative\" or change the B−/C− side.",
+  "Минус у платы ({} мм), зато плюс идёт через сборку ({} мм).": "The negative is at the board ({} mm), but the positive runs through the pack ({} mm).",
+  "Выводы короткие: B− {} мм, B+ {} мм.": "Short leads: B− {} mm, B+ {} mm.",
+  "B− и B+ разнесены на ≈{} мм — силовой провод пойдёт через всю сборку. Развёрните раскладку или переставьте группы вручную.": "B− and B+ are ≈{} mm apart — the power wire will run across the whole pack. Rotate the layout or rearrange the groups manually.",
+  "B− и B+ рядом (≈{} мм) — силовой провод короткий.": "B− and B+ are close (≈{} mm) — the power wire is short.",
+  "Балансировочные провода: самый длинный B{} — {} мм (с запасом {}), всего {} м на {} жил.": "Balance wires: longest B{} — {} mm (with slack {}), total {} m for {} wires.",
+  "Конфигурация": "Configuration",
+  "{}S{}P, {} шт.": "{}S{}P, {} pcs.",
+  "Напряжение ном. / макс.": "Nominal / max voltage",
+  "{} / {} В": "{} / {} V",
+  "Ёмкость": "Capacity",
+  "{} Ач": "{} Ah",
+  "Энергия": "Energy",
+  "{} Вт·ч": "{} Wh",
+  "Ток на банку": "Current per cell",
+  "{} А": "{} A",
+  "Масса банок": "Cell mass",
+  "{} кг": "{} kg",
+  "Габарит сборки": "Pack size",
+  "{} × {} мм": "{} × {} mm",
+  "Толщина сборки": "Pack thickness",
+  "≈{} мм": "≈{} mm",
+  "Шаг банок": "Cell pitch",
+  "{} мм": "{} mm",
+  "Лента (обе стороны)": "Strip (both sides)",
+  "≈{} м, {} кусков": "≈{} m, {} pieces",
+  "снизу": "bottom",
+  "сверху": "top",
+  "гр. 1 сверху / гр. {} {}": "grp. 1 top / grp. {} {}",
+  ", ≈{} мм": ", ≈{} mm",
+  "Выводы до BMS": "Leads to BMS",
+  "B− {} мм · B+ {} мм": "B− {} mm · B+ {} mm",
+  "{} {} мм": "{} {} mm",
+  "{} мм · {}°": "{} mm · {}°",
+  "Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг. Клик по метке В…/У… показывает её строку в списке.": "Drag to rotate, wheel to zoom, Shift+drag to pan. Clicking a C…/E… tag shows its row in the list.",
+  "Клик по корпусу — поставить B−, C− или разъём балансировки (метки едут вместе с платой BMS); провода и длины считаются сразу.": "Click the case to place B−, C− or the balance connector (marks move with the BMS board); wires and lengths are calculated instantly.",
+  "Клик по стенке или крышке — вырез из списка. Вращение — Shift+тянуть.": "Click a wall or the lid — a cutout from the list. Rotate with Shift+drag.",
+  "Клик по стенке — ушко крепления. Вращение — Shift+тянуть.": "Click a wall — a mounting ear. Rotate with Shift+drag.",
+  "Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг.": "Drag to rotate, wheel to zoom, Shift+drag to pan.",
+  "Тяните стороны или точки. Клик по стороне выбирает её, Shift+клик — вторую (опорную); привязки сохраняются. Двойной клик по стороне добавляет точку, по точке — удаляет.": "Drag sides or points. Click a side to select it, Shift+click for a second (reference) one; constraints are kept. Double-click a side to add a point, double-click a point to delete it.",
+  "Кликайте точки (углы 0/45/90° прилипают) или задайте длину и угол сверху. Клик по первой точке замыкает, Esc отменяет.": "Click points (0/45/90° angles snap) or enter a length and angle above. Click the first point to close, Esc cancels.",
+  "Кликните две точки. Прилипает к углам, центрам банок, сторонам и перпендикуляру. Esc сбрасывает.": "Click two points. Snaps to corners, cell centres, sides and perpendiculars. Esc resets.",
+  "Клик по банке назначает ей номер группы из поля. 0 убирает банку из сборки.": "Click a cell to assign it the group number from the field. 0 removes the cell from the pack.",
+  "Кликните, где должен быть центр BMS, и при необходимости перетащите. Поворот и сторона — в разделе BMS слева.": "Click where the BMS centre should be, and drag if needed. Rotation and side are in the BMS section on the left.",
+  "BMS можно перетаскивать. Пустое место — сдвиг вида, колесо — масштаб.": "The BMS can be dragged. Empty space pans the view, wheel zooms.",
+  "Вид снизу зеркальный, как если перевернуть сборку.": "The bottom view is mirrored, as if the pack were flipped over.",
+  "Сторона {}: горизонтально": "Side {}: horizontal",
+  "Сторона {}: вертикально": "Side {}: vertical",
+  "Сторона {}: длина {} мм": "Side {}: length {} mm",
+  "Сторона {}: угол {}°": "Side {}: angle {}°",
+  "{} к {}: {}°": "{} to {}: {}°",
+  "Щёлкните по стороне": "Click a side",
+  "Сторона {}": "Side {}",
+  "Противоречит другим привязкам — не применено. Удалите лишнюю из списка.": "Conflicts with other constraints — not applied. Remove the extra one from the list.",
+  "Выровнено сторон: {}.": "Sides straightened: {}.",
+  "Почти ровных сторон без привязки нет.": "No nearly-straight sides without a constraint.",
+  "Сначала добейтесь, чтобы все банки помещались.": "First make sure all cells fit.",
+  "Считаю…": "Calculating…",
+  "отжиг": "annealing",
+  "старт {}S{}P, потоков {}": "start {}S{}P, threads {}",
+  "воркеры недоступны:": "workers unavailable:",
+  "— считаю в один поток": "— running single-threaded",
+  "Умная расстановка не нашла связной раскладки — включите «Разрывать группы» или смените форму.": "Smart placement found no connected layout — enable \"Allow broken groups\" or change the shape.",
+  "Параллельные контакты: {}/{} — в среднем {} из {} соседей у банки. Серия: минимум {}, всего {}. Потоков: {}, {} с.": "Parallel contacts: {}/{} — on average {} of {} neighbours per cell. Series: minimum {}, total {}. Threads: {}, {} s.",
+  "готово за {} с, потоков {}, параллель {}/{}, серия {}/{}": "done in {} s, threads {}, parallel {}/{}, series {}/{}",
+  "между корпусами банок {} мм": "between cell cans {} mm",
+  "Мимо сборки: кликните по банкам или плате.": "Missed the pack: click on the cells or the board.",
+  "Мимо корпуса: кликните по самой детали.": "Missed the case: click on the part itself.",
+  "Группа разорвётся на несвязанные куски. Включите «Разрывать группы», если так нужно.": "The group will split into disconnected pieces. Enable \"Allow broken groups\" if that is what you want.",
+  "Параметры изменились — нажмите «Построить корпус».": "Parameters changed — press \"Build case\".",
+  "Сначала поставьте банки.": "Place the cells first.",
+  "Не удалось подогнать: BMS не помещается в контур, банок слишком много для этой формы или группы не собираются.": "Could not fit: the BMS does not fit the outline, there are too many cells for this shape, or the groups cannot be assembled.",
+  "корпус": "case",
+  "подогнан до {}×{} мм ({}% × {}%)": "fitted to {}×{} mm ({}% × {}%)",
+  "Корпус подогнан: {} × {} мм.": "Case fitted: {} × {} mm.",
+  "Строю корпус…": "Building the case…",
+  "старт построения": "build started",
+  "Глубина корпуса автоматически увеличена с {} до {} мм: банки, бортики и BMS не помещались.": "Case depth was increased automatically from {} to {} mm: the cells, flanges and BMS did not fit.",
+  "Глубина {} мм меньше нужной {} мм (банка + бортики + BMS): BMS торчит из корпуса.": "Depth {} mm is less than the required {} mm (cell + flanges + BMS): the BMS sticks out of the case.",
+  "Корпус готов за {} мс. Частей для печати: {}. Вырезов: {}, ушек: {}.": "Case built in {} ms. Printable parts: {}. Cutouts: {}, ears: {}.",
+  "готов за {} мс, частей {}": "built in {} ms, parts {}",
+  "ОШИБКА:": "ERROR:",
+  "Ошибка построения корпуса:": "Case build error:",
+  "B{}: {} мм": "B{}: {} mm",
+  "контакты": "contacts",
+  "(вне контура)": "(outside the outline)",
+  "отмечен": "marked",
+  "и закреплён за платой BMS.": "and attached to the BMS board.",
+  "метки B−, C− и балансировки сняты": "B−, C− and balance marks removed",
+  "Метки контактов сняты.": "Contact marks removed.",
+  "Сторона {} · {} мм · h {} мм": "Side {} · {} mm · h {} mm",
+  "Крышка": "Lid",
+  "Дно": "Bottom",
+  "B− здесь (минус сборки)": "B− here (pack negative)",
+  "C− здесь": "C− here",
+  "Балансировочный разъём здесь": "Balance connector here",
+  "Снять все метки": "Remove all marks",
+  "Метки BMS сняты.": "BMS marks removed.",
+  "Ушко крепления здесь": "Mounting ear here",
+  "Отмена": "Cancel",
+  "на корпусе ·": "on the case ·",
+  "и едет вместе с платой.": "and moves with the board.",
+  "Самый длинный провод B{}: {} мм.": "Longest wire B{}: {} mm.",
+  "Ушко ставится на стенку, а не на крышку.": "An ear goes on a wall, not on the lid.",
+  "С{} · {} мм · h {}": "S{} · {} mm · h {}",
+  "крышка": "lid",
+  "дно": "bottom",
+  "<div><span>В{} {} — {}</span><button data-delcut=\"{}\">×</button></div>": "<div><span>C{} {} — {}</span><button data-delcut=\"{}\">×</button></div>",
+  "мм": "mm",
+  "<div><span>У{} — сторона {}{}</span><button data-delear=\"{}\">×</button></div>": "<div><span>E{} — side {}{}</span><button data-delear=\"{}\">×</button></div>",
+  "<div style=\"color:var(--dim)\">Вырезов и ушек нет</div>": "<div style=\"color:var(--dim)\">No cutouts or ears</div>",
+  "Строка {} в списке вырезов.": "Row {} in the cutout list.",
+  "Готовлю файлы…": "Preparing files…",
+  "Файлов: {}. Крышка уже перевёрнута для печати (потолком вниз).": "Files: {}. The lid is already flipped for printing (ceiling down).",
+  "STEP — плоские грани, замкнутое тело (мм).": "STEP — flat faces, closed solid (mm).",
+  "Шин нет: в группах нет соседних банок.": "No buses: there are no adjacent cells in the groups.",
+  "Нижняя сторона": "Bottom side",
+  "Верхняя сторона": "Top side",
+  "<text x=\"{}\" y=\"{}\" font-family=\"sans-serif\" font-size=\"4\">{}, ширина шины {} мм</text>": "<text x=\"{}\" y=\"{}\" font-family=\"sans-serif\" font-size=\"4\">{}, bus width {} mm</text>",
+  "SVG шин: {} островков. Масштаб 1:1, мм.": "Bus SVG: {} islands. Scale 1:1, mm.",
+  "DXF шин: {} островков. Слои TOP и BOTTOM, мм.": "Bus DXF: {} islands. Layers TOP and BOTTOM, mm.",
+  "Гр. {}": "Gr. {}",
+  "низ": "bottom",
+  "верх": "top",
+  "Медные шины 1:1, лист {} из {}. Ширина {} мм. Островки повёрнуты для экономии места.": "Copper buses 1:1, sheet {} of {}. Width {} mm. Islands are rotated to save space.",
+  "Крупный островок: часть {}×{} из {}×{}.": "Large island: part {}×{} of {}×{}.",
+  "контрольный отрезок 100 мм": "100 mm calibration bar",
+  "PDF шин готов, листов: {}, островков: {}. Каждый островок целиком на листе и подписан группами. Печатать в масштабе 100%.": "Bus PDF ready, sheets: {}, islands: {}. Each island is whole on a sheet and labelled with its groups. Print at 100% scale.",
+  "файл": "file",
+  "скачивается {} ({} б)": "downloading {} ({} B)",
+  "Нет ни одной банки в сборке.": "There are no cells in the pack.",
+  "Внимание: холдер состоит из {} несвязанных кусков.": "Warning: the holder consists of {} disconnected pieces.",
+  "STL готов.": "STL ready.",
+  "STL готов. Печатайте бортиком вниз, при сборке переверните.": "STL ready. Print flange-down, flip it when assembling.",
+  "Частей: {}.": "Parts: {}.",
+  "Некоторые всё ещё больше стола — проверьте в слайсере.": "Some are still larger than the bed — check in the slicer.",
+  "Стыки склеиваются: общая стенка поделена пополам.": "The joints are glued: the shared wall is split in half.",
+  "Батарея {}S{}P": "Battery {}S{}P",
+  "Верхняя сторона: лента и полярность": "Top side: strip and polarity",
+  "Нижняя сторона (вид снизу)": "Bottom side (bottom view)",
+  "Порядок соединения и балансировочные провода": "Connection order and balance wires",
+  "Длины с запасом {} мм; самый длинный B{} — {} мм, всего {} м": "Lengths with {} mm slack; longest B{} — {} mm, total {} m",
+  "B0 (B−): минус группы 1, сверху": "B0 (B−): negative of group 1, top",
+  "B{} (B+): плюс группы {}, {}": "B{} (B+): positive of group {}, {}",
+  "B{}: стык групп {} и {}, {}, ≈{} В от B0": "B{}: junction of groups {} and {}, {}, ≈{} V from B0",
+  "— провод {} мм": "— wire {} mm",
+  "Шаблон 1:1, лист {}×{} из {}×{}. Печатать в масштабе 100%.": "Template 1:1, sheet {}×{} of {}×{}. Print at 100% scale.",
+  "PDF готов, страниц: {}.": "PDF ready, pages: {}.",
+  "Проект открыт.": "Project opened.",
+  "Не удалось прочитать файл проекта.": "Could not read the project file.",
+  "журнал": "log",
+  "открыт вручную": "opened manually",
+  "Журнал приложения": "Application log",
+  "Журнал недоступен.": "The log is unavailable.",
+  "BMS не учитывается.": "The BMS is not taken into account.",
+  "Плата поставлена к минусу: B− {} мм, B+ {} мм.": "Board placed at the negative: B− {} mm, B+ {} mm.",
+  "Не нашёл, где поставить плату внутри контура.": "Could not find a place for the board inside the outline.",
+  "старт": "start",
+  "интерфейс готов": "interface ready",
+  "Ошибка запуска:": "Startup error:",
+  "крышка оболочки не триангулировалась": "the shell lid was not triangulated",
+  "Контур слишком мал для такого радиуса углов.": "The outline is too small for this corner radius.",
+  "Контур слишком мал для такой стенки.": "The outline is too small for this wall.",
+  "Наклонная крышка: верхнее ребро без скругления, низ скруглён на {} мм.": "Sloped lid: the top edge is not rounded, the bottom is rounded by {} mm.",
+  "Скругление рёбер уменьшено до {} мм: оно не может быть больше дна и крышки.": "Edge fillet reduced to {} mm: it cannot exceed the bottom and lid thickness.",
+  "Сужение уменьшено с {} до {} мм: у дна стенка {} мм стала бы тоньше 0,8 мм.": "Taper reduced from {} to {} mm: at the bottom the wall of {} mm would become thinner than 0.8 mm.",
+  "Сужение уменьшено до {} мм: при большем контур складывается.": "Taper reduced to {} mm: at a larger value the outline folds over itself.",
+  "Сужение {} мм при стенке {} мм оставит у дна {} мм — это тонко.": "A taper of {} mm with a {} mm wall leaves {} mm at the bottom — that is thin.",
+  "наклон срезал корпус на нет": "the slope cut the case down to nothing",
+  "Профиль со сужением не построился ({}), корпус прямой.": "The tapered profile could not be built ({}), the case is straight.",
+  "Скругление углов срезает {} мм² контура сборки: уменьшите радиус или увеличьте запас.": "Corner rounding cuts {} mm² off the pack outline: reduce the radius or increase the margin.",
+  "{} банок выходят за внутреннюю полость: увеличьте зазор до стенок или уменьшите скругление.": "{} cells fall outside the inner cavity: increase the wall clearance or reduce the rounding.",
+  "Стенка тоньше 1,2 мм: корпус будет хрупким.": "Wall thinner than 1.2 mm: the case will be fragile.",
+  "Для замка «шип-паз» нужна стенка не менее 1,6 мм.": "The tongue-and-groove lock needs a wall of at least 1.6 mm.",
+  "Наклон {} мм при высоте {} мм: крышка получится сильно скошенной.": "Slope {} mm at height {} mm: the lid will be strongly slanted.",
+  "Не удалось разместить винтовые бобышки: контур слишком мал.": "Could not place the screw bosses: the outline is too small.",
+  "Винтовая бобышка пересекается с банкой: уменьшите диаметр бобышки или поменяйте раскладку.": "A screw boss overlaps a cell: reduce the boss diameter or change the layout.",
+  "Ушко: нет стороны {}.": "Ear: no side {}.",
+  "Ушко на стороне {} вне стороны ({} из {} мм).": "Ear on side {} is outside the side ({} of {} mm).",
+  "У": "E",
+  "Вырез: нет стороны {}.": "Cutout: no side {}.",
+  "Вырез на стороне {} вне стороны ({} из {} мм).": "Cutout on side {} is outside the side ({} of {} mm).",
+  "Круглый вырез Ø{} на стороне {} выходит за её длину {} мм.": "Round cutout Ø{} on side {} exceeds its length {} mm.",
+  "Вырез на стороне {} выходит за её длину {} мм.": "Cutout on side {} exceeds its length {} mm.",
+  "Вырез на стороне {} по высоте выходит за стенку ({}…{} при 0…{} мм).": "Cutout on side {} exceeds the wall height ({}…{} of 0…{} mm).",
+  "Вырез сверху в точке {}×{} заходит за контур.": "Top cutout at {}×{} goes past the outline.",
+  "В": "C",
+  "Стойки BMS не помещаются: полость ниже, чем нужно.": "BMS standoffs do not fit: the cavity is lower than needed.",
+  "Стойка BMS от дна попадает на банку: сдвиньте плату.": "A BMS standoff from the bottom lands on a cell: move the board.",
+  "Стойки BMS вне полости ({} шт.): плата выходит за контур, стойки не построены.": "BMS standoffs outside the cavity ({} pcs): the board goes past the outline, standoffs not built.",
+  "Нижняя часть": "Lower part",
+  "{} не помещается на стол: {} частей со ступенчатым стыком под клей, самая мелкая — {} % от крупной.": "{} does not fit on the bed: {} parts with a stepped glue joint, the smallest is {} % of the largest.",
+  "Стол принтера меньше 20 мм: деление пропущено.": "Printer bed is smaller than 20 mm: splitting skipped.",
+  "Кусок {}×{} мм не влез на стол {}×{} — уменьшите нахлёст или добавьте резку.": "A {}×{} mm piece did not fit on the {}×{} bed — reduce the overlap or add cutting.",
+  "Конструктор батарей": "Battery Builder",
+  "Ячейка и батарея": "Cell and battery",
+  "Тип": "Type",
+  "свой размер": "custom size",
+  "Диаметр, мм": "Diameter, mm",
+  "Длина, мм": "Length, mm",
+  "S (последовательно)": "S (series)",
+  "P (параллельно)": "P (parallel)",
+  "Ёмкость банки, Ач": "Cell capacity, Ah",
+  "Ток банки длит., А": "Cell continuous current, A",
+  "Масса банки, г": "Cell mass, g",
+  "Напряжение ном., В": "Nominal voltage, V",
+  "Напряжение макс., В": "Max voltage, V",
+  "Ток нагрузки, А": "Load current, A",
+  "Корпус (внутри)": "Case (inside)",
+  "Форма": "Shape",
+  "прямоугольник": "rectangle",
+  "треугольник": "triangle",
+  "своя форма": "custom shape",
+  "Ширина, мм": "Width, mm",
+  "Высота, мм": "Height, mm",
+  "Основание, мм": "Base, mm",
+  "Вершина от левого угла, мм": "Apex from the left corner, mm",
+  "Точки «x y» в мм, по одной в строке:": "Points \"x y\" in mm, one per line:",
+  "Глубина (вдоль банки), мм": "Depth (along the cell), mm",
+  "Зазор до стенок, мм": "Wall clearance, mm",
+  "Компоновка и холдер": "Layout and holder",
+  "Способ": "Method",
+  "соты": "honeycomb",
+  "сетка": "grid",
+  "готовые холдеры": "ready-made holders",
+  "Раскладка групп": "Group layout",
+  "умная (контакты)": "smart (contacts)",
+  "заводская (столбцы)": "factory (columns)",
+  "Разрывать группы": "Allow broken groups",
+  "По умолчанию группа — это связный кусок банок. Галочка разрешает разрывы (например, если так удобнее развести ленту).": "By default a group is a connected piece of cells. The checkbox allows gaps (for example, if that makes strip routing easier).",
+  "Модуль холдера X, мм": "Holder module X, mm",
+  "Модуль холдера Y, мм": "Holder module Y, mm",
+  "Стенка кольца, мм": "Ring wall, mm",
+  "Доп. зазор банок, мм": "Extra cell clearance, mm",
+  "Крутить решётку под стенки": "Rotate the lattice to fit the walls",
+  "Допуск посадки на сторону": "Fit tolerance per side",
+  "Высота холдера, мм": "Holder height, mm",
+  "Бортик-упор (вылет), мм": "Flange stop (overhang), mm",
+  "Толщина бортика, мм": "Flange thickness, mm",
+  "Стол принтера X, мм": "Printer bed X, mm",
+  "Стол принтера Y, мм": "Printer bed Y, mm",
+  "Где стоит": "Placement",
+  "сбоку, на корпусах банок": "on the side, on the cell cans",
+  "на банках, сверху": "on the cells, top",
+  "на банках, снизу": "on the cells, bottom",
+  "рядом с банками": "next to the cells",
+  "не учитывать": "ignore",
+  "Толщина, мм": "Thickness, mm",
+  "Поворот, градусы": "Rotation, degrees",
+  "Плата стоит на ребре: «длина» идёт вдоль грани, «ширина» — вдоль банки. Кликните инструментом «Поставить BMS» у нужной грани. С Alt — свободно, без прилипания.": "The board stands on edge: \"length\" runs along the edge, \"width\" along the cell. Click with the \"Place BMS\" tool at the desired edge. With Alt — free placement, no snapping.",
+  "Изоляция под платой, мм": "Insulation under the board, mm",
+  "Стойки от платы, мм": "Board standoffs, mm",
+  "Стойки в корпусе": "Standoffs in the case",
+  "Плата над торцами банок: снизу сплошной изоляционный лист (электрокартон, EVA), между ним и платой — стойки. «Стойки в корпусе» печатает четыре стойки под винты М3 в дне или крышке.": "Board above the cell ends: a solid insulation sheet (fish paper, EVA) underneath, standoffs between it and the board. \"Standoffs in the case\" prints four standoffs for M3 screws in the bottom or lid.",
+  "Повернуть BMS на 90°": "Rotate BMS by 90°",
+  "Запас балансировочного провода, мм": "Balance wire slack, mm",
+  "Показывать балансировочные провода": "Show balance wires",
+  "B−/C− на плате": "B−/C− on the board",
+  "слева": "left",
+  "справа": "right",
+  "С какой стороны платы стоят минусовые площадки B−/C−. Минус сборки (группа 1) подводится к этой стороне, плюс — к противоположной.": "Which side of the board has the negative pads B−/C−. The pack negative (group 1) is routed to this side, the positive to the opposite one.",
+  "Контакты к BMS": "Contacts to BMS",
+  "Поставить плату к минусу": "Place board at negative",
+  "Выводы B− и B+ сводятся к плате, а не на разные концы сборки: раскладка подбирается так, чтобы первая и последняя группы стояли у BMS, и на виде рисуются проводники до платы.": "B− and B+ are brought to the board instead of opposite ends of the pack: the layout is chosen so that the first and last groups sit next to the BMS, and the view draws the conductors to the board.",
+  "Медные шины (шаблон)": "Copper buses (template)",
+  "Островки шин по раскладке групп — для вырезания из меди или никеля. PDF печатайте в масштабе 100%, SVG и DXF режут на плоттере.": "Bus islands following the group layout — for cutting from copper or nickel. Print the PDF at 100% scale; SVG and DXF are for plotter cutting.",
+  "Ширина шины, мм": "Bus width, mm",
+  "Площадка у банки, мм": "Cell pad, mm",
+  "Отверстие под сварку, мм": "Weld hole, mm",
+  "Показывать шины на виде": "Show buses in the view",
+  "Шины: PDF 1:1": "Buses: PDF 1:1",
+  "Шины: SVG": "Buses: SVG",
+  "Шины: DXF": "Buses: DXF",
+  "Корпус (3D-печать)": "Case (3D printing)",
+  "Оболочка строится по контуру из раздела «Корпус (внутри)». Нажмите «Построить корпус» и откройте вид «Корпус»: клик по стенке ставит вырез или ушко.": "The shell is built from the outline in the \"Case (inside)\" section. Press \"Build case\" and open the \"Case\" view: a click on a wall places a cutout or an ear.",
+  "Профиль": "Profile",
+  "прямой": "straight",
+  "Hailong, скошенный": "Hailong, slanted",
+  "рамный": "frame",
+  "Сужение к низу, мм": "Taper towards the bottom, mm",
+  "Скошенная крышка, мм": "Slanted lid, mm",
+  "Ось наклона": "Slope axis",
+  "по X": "along X",
+  "по Y": "along Y",
+  "Стенка, мм": "Wall, mm",
+  "Дно, мм": "Bottom, mm",
+  "Крышка, мм": "Lid, mm",
+  "Радиус углов, мм": "Corner radius, mm",
+  "Скругление рёбер, мм": "Edge fillet, mm",
+  "Глубину подбирать автоматически": "Choose depth automatically",
+  "Запас внутри контура, мм": "Margin inside the outline, mm",
+  "Где разрез (0.1–0.9 глубины)": "Split position (0.1–0.9 of depth)",
+  "Стык половин": "Halves joint",
+  "шип-паз (замок)": "tongue-and-groove (lock)",
+  "плоский стык": "flat joint",
+  "Высота замка, мм": "Lock height, mm",
+  "Зазор замка, мм": "Lock clearance, mm",
+  "Винты стяжки": "Tie screws",
+  "Диаметр винта, мм": "Screw diameter, mm",
+  "Диаметр бобышки, мм": "Boss diameter, mm",
+  "Доп. винты через, мм (0 — только углы)": "Extra screws every, mm (0 — corners only)",
+  "Делить под стол принтера": "Split to fit the printer bed",
+  "Нахлёст стыка, мм": "Joint overlap, mm",
+  "Зазор в вырезах, мм": "Cutout clearance, mm",
+  "Метки и номера сторон": "Tags and side numbers",
+  "Вырезы, по строке:": "Cutouts, one per line:",
+  "сторона номер сдвиг высота форма": "side number offset height shape",
+  ", например": ", for example",
+  "(сдвиг — от первой вершины стороны, высота — от дна). Сверху/снизу:": "(offset — from the first vertex of the side, height — from the bottom). Top/bottom:",
+  "(x y форма). Форма:": "(x y shape). Shape:",
+  "или готовый разъём.": "or a ready-made connector.",
+  "+ вырез": "+ cutout",
+  "Ушки крепления, по строке:": "Mounting ears, one per line:",
+  "сторона сдвиг": "side offset",
+  "(пусто — по центру), например": "(empty — centred), for example",
+  "Построить корпус": "Build case",
+  "Минимизировать корпус": "Minimize case",
+  "«Минимизировать» подгоняет размер контура под текущие S и P и положение BMS, сохраняя форму (прямоугольник, треугольник, контур).": "\"Minimize\" fits the outline size to the current S and P and the BMS position, keeping the shape (rectangle, triangle, outline).",
+  "Разнести части": "Explode parts",
+  "Разрез": "Section",
+  "Свернуть/развернуть левую панель": "Collapse/expand the left panel",
+  "Верх": "Top",
+  "Низ": "Bottom",
+  "Холдер": "Holder",
+  "Корпус": "Case",
+  "Двигать": "Move",
+  "Контур и размеры": "Outline and sizes",
+  "Рисовать контур": "Draw outline",
+  "Назначать группы": "Assign groups",
+  "Поставить BMS": "Place BMS",
+  "Рулетка": "Ruler",
+  "Осмотр": "Inspect",
+  "Вырез": "Cutout",
+  "Ушко": "Ear",
+  "БМС": "BMS",
+  "Балансировка": "Balance",
+  "Снять метки": "Remove marks",
+  "группа": "group",
+  "Быстрая расстановка змейкой": "Quick snake placement",
+  "Простая расстановка": "Simple placement",
+  "Максимум контактов между группами и внутри них": "Maximum contacts between and within groups",
+  "лента": "strip",
+  "все контакты": "all contacts",
+  "экономно": "economical",
+  "длина": "length",
+  "угол°": "angle°",
+  "Добавить сторону": "Add side",
+  "Замкнуть": "Close",
+  "Свернуть/развернуть правую панель (результаты)": "Collapse/expand the right panel (results)",
+  "Задать": "Set",
+  "Угол к горизонту°": "Angle to horizontal°",
+  "Горизонтально": "Horizontal",
+  "Вертикально": "Vertical",
+  "Относительно стороны": "Relative to side",
+  "Параллельно": "Parallel",
+  "Перпендикулярно": "Perpendicular",
+  "Угол между ними°": "Angle between them°",
+  "↶ Отменить (Ctrl+Z)": "↶ Undo (Ctrl+Z)",
+  "Выпрямить почти ровные": "Straighten nearly-straight",
+  "Снять все привязки": "Clear all constraints",
+  "STL: нижний холдер": "STL: bottom holder",
+  "STL: верхний холдер (зеркальный)": "STL: top holder (mirrored)",
+  "STL частями под стол (ZIP)": "STL in parts for the bed (ZIP)",
+  "Корпус: STL (ZIP)": "Case: STL (ZIP)",
+  "Корпус: STEP (ZIP)": "Case: STEP (ZIP)",
+  "PDF: отчёт и шаблон 1:1": "PDF: report and 1:1 template",
+  "Сохранить проект": "Save project",
+  "Открыть проект": "Open project",
+  "Журнал и сообщить об ошибке": "Log and report a bug",
+  "угол": "corner",
+  "банка": "cell",
+  "перпендикуляр": "perpendicular",
+  "сторона": "edge"
+};
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* Локализация интерфейса.
+   Язык: сохранённый выбор (localStorage 'bblang': ru|en) → иначе язык браузера/системы (ru/be/uk/kk → русский, остальное → английский).
+   Исходные тексты в коде русские; t('текст') и t`текст ${x}` на английском берут перевод из словаря I18N_EN (i18n_en.js).
+   Статичная разметка переводится обходом DOM (apply). Смена языка = запись в localStorage + перезагрузка. */
+(function (G) {
+  if (typeof G.I18N_EN === 'undefined') { try { require('./i18n_en.js'); } catch (e) { G.I18N_EN = {}; } }
+  const EN = G.I18N_EN;
+  let pref = 'auto';
+  try { const v = G.localStorage && G.localStorage.getItem('bblang'); if (v === 'ru' || v === 'en') pref = v; } catch (e) { }
+  const sys = () => { if (!G.document) return 'ru'; try { const nl = (G.navigator && (G.navigator.languages && G.navigator.languages[0] || G.navigator.language)) || 'en'; return /^(ru|be|uk|kk)/i.test(nl) ? 'ru' : 'en'; } catch (e) { return 'en'; } };
+  const lang = pref === 'auto' ? sys() : pref;
+  const missing = new Set();
+  const norm = s => s.replace(/\s+/g, ' ').trim();
+  function tr(s) {
+    if (lang === 'ru' || typeof s !== 'string') return s;
+    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), core = norm(m[2]);
+    if (!core) return s;
+    const v = EN[core];
+    if (v == null) { if (/[А-Яа-яЁё]/.test(core)) missing.add(core); return s; }
+    return m[1] + v + m[3];
+  }
+  function t(a, ...v) {
+    if (typeof a === 'string') return tr(a);
+    let ru = a[0]; for (let i = 0; i < v.length; i++) ru += '{}' + a[i + 1];
+    const out = lang === 'ru' ? ru : tr(ru);
+    if (out === ru && lang === 'ru') { let r = a[0]; for (let i = 0; i < v.length; i++) r += v[i] + a[i + 1]; return r; }
+    const parts = out.split('{}'); let r = parts[0];
+    for (let i = 0; i < v.length; i++) r += v[i] + (parts[i + 1] != null ? parts[i + 1] : '');
+    return r;
+  }
+  /* перевод статичной разметки (текст и подсказки); оригиналы русские сохраняем в data-ru-* */
+  function apply(root) {
+    if (lang === 'ru' || !G.document) return;
+    const doc = G.document;
+    doc.documentElement.lang = lang;
+    const walk = n => {
+      if (n.nodeType === 3) { if (/[А-Яа-яЁё]/.test(n.nodeValue)) n.nodeValue = tr(n.nodeValue); return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE') return;
+      for (const a of ['title', 'placeholder', 'aria-label']) { const v = n.getAttribute(a); if (v && /[А-Яа-яЁё]/.test(v)) n.setAttribute(a, tr(v)); }
+      for (const c of n.childNodes) walk(c);
+    };
+    walk(root || doc.documentElement);
+    doc.title = tr(doc.title);
+  }
+  G.t = t;
+  G.I18N = { lang, pref, tr, apply, missing, set(v) { try { if (v === 'ru' || v === 'en') G.localStorage.setItem('bblang', v); else G.localStorage.removeItem('bblang'); } catch (e) { } } };
+  if (G.document && lang !== 'ru') { if (G.document.readyState === 'loading') G.document.addEventListener('DOMContentLoaded', () => apply()); else apply(); }
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script>
 <script id="s-libs">/* clipper-lib: Boost Software License; earcut: ISC, Mapbox */
 /*******************************************************************************
  *                                                                              *
@@ -8916,6 +9388,7 @@ window.GL3D = (canvas => {
    сужение к низу, разрез на две половины, замок, винты, вырезы, ушки, стойки BMS,
    деление под стол принтера. Геометрия считается движком manifold (булевы операции
    над 3D-сетками), экспорт: STL и STEP. */
+if (typeof t !== 'function' && typeof require === 'function') require('./i18n.js'); /* в браузере t задаёт i18n.js */
 (function (root) {
 const earcut = root.earcut;
 const hyp = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -8990,7 +9463,7 @@ function loft(M, ring, levels) {
   }
   const lo = idx[0], hi = idx[idx.length - 1];
   const t1 = earcut(flat(lo), [], 2), t2 = earcut(flat(hi), [], 2);
-  if (t1.length / 3 !== n - 2 || t2.length / 3 !== n - 2) throw new Error('крышка оболочки не триангулировалась');
+  if (t1.length / 3 !== n - 2 || t2.length / 3 !== n - 2) throw new Error(t('крышка оболочки не триангулировалась'));
   for (let t = 0; t < t1.length; t += 3) T.push(lo[t1[t + 2]], lo[t1[t + 1]], lo[t1[t]]);
   for (let t = 0; t < t2.length; t += 3) T.push(hi[t2[t]], hi[t2[t + 1]], hi[t2[t + 2]]);
   // объём со знаком: если обход не тот, разворачиваем все треугольники
@@ -9025,9 +9498,9 @@ function build(M, P) {
   const pre = inflate ? base2.offset(-inflate, 'Miter', 10) : base2;
   // наружная стенка идёт по контуру, скруглены только углы радиусом R
   const outer2 = pre.offset(-R, 'Miter', 10).offset(R, 'Round', 2, seg);
-  if (outer2.isEmpty()) throw new Error('Контур слишком мал для такого радиуса углов.');
+  if (outer2.isEmpty()) throw new Error(t('Контур слишком мал для такого радиуса углов.'));
   const cavity = outer2.offset(-w, 'Round', 2, seg);
-  if (cavity.isEmpty()) throw new Error('Контур слишком мал для такой стенки.');
+  if (cavity.isEmpty()) throw new Error(t('Контур слишком мал для такой стенки.'));
   const cavPoly = cavity.toPolygons().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0];
   const lost = pre.subtract(outer2).area();
   const sect = Math.abs(base2.area());
@@ -9053,15 +9526,15 @@ function build(M, P) {
   // скругление рёбер: по низу всегда, по верху только при плоской крышке
   let fTop = Math.max(0, Math.min(P.fillet || 0, tb, tl, R - 0.2));
   const fBot = Math.min(fTop, tb);
-  if (rise > 0.05 && fTop > 0.1) { warn.push(`Наклонная крышка: верхнее ребро без скругления, низ скруглён на ${fBot.toFixed(1)} мм.`); fTop = 0; }
+  if (rise > 0.05 && fTop > 0.1) { warn.push(t`Наклонная крышка: верхнее ребро без скругления, низ скруглён на ${fBot.toFixed(1)} мм.`); fTop = 0; }
   if (fTop < (P.fillet || 0) - 1e-6 && P.fillet > 0 && rise <= 0.05 && fTop < (P.fillet || 0) - 0.05)
-    warn.push(`Скругление рёбер уменьшено до ${fTop.toFixed(1)} мм: оно не может быть больше дна и крышки.`);
+    warn.push(t`Скругление рёбер уменьшено до ${fTop.toFixed(1)} мм: оно не может быть больше дна и крышки.`);
 
   /* сужение к низу: проверяем, что контур не схлопнется и стенка не исчезнет */
   let taper = Math.max(0, Math.min(P.taper || 0, 12));
   const taperMax = Math.max(0, w - 0.8);
   if (taper > taperMax) {
-    warn.push(`Сужение уменьшено с ${taper.toFixed(1)} до ${taperMax.toFixed(1)} мм: у дна стенка ${w} мм стала бы тоньше 0,8 мм.`);
+    warn.push(t`Сужение уменьшено с ${taper.toFixed(1)} до ${taperMax.toFixed(1)} мм: у дна стенка ${w} мм стала бы тоньше 0,8 мм.`);
     taper = taperMax;
   }
   if (taper > 0) {
@@ -9073,9 +9546,9 @@ function build(M, P) {
       let lo = 0, hi = taper;
       for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
       taper = Math.max(0, lo * 0.95);
-      warn.push(`Сужение уменьшено до ${taper.toFixed(1)} мм: при большем контур складывается.`);
+      warn.push(t`Сужение уменьшено до ${taper.toFixed(1)} мм: при большем контур складывается.`);
     }
-    if (w - taper < 0.9) warn.push(`Сужение ${taper.toFixed(1)} мм при стенке ${w} мм оставит у дна ${(w - taper).toFixed(1)} мм — это тонко.`);
+    if (w - taper < 0.9) warn.push(t`Сужение ${taper.toFixed(1)} мм при стенке ${w} мм оставит у дна ${(w - taper).toFixed(1)} мм — это тонко.`);
   }
 
   const outerPoly = outer2.toPolygons().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0];
@@ -9104,11 +9577,11 @@ function build(M, P) {
     if (rise > 0.05) {
       const below = (m, c) => m.trimByPlane([-n[0], -n[1], -n[2]], -c);
       outer = below(outer, cTop);
-      if (outer.isEmpty()) throw new Error('наклон срезал корпус на нет');
+      if (outer.isEmpty()) throw new Error(t('наклон срезал корпус на нет'));
     }
   } catch (e) {
     // запасной путь: обычная призма без сужения и наклона
-    warn.push(`Профиль со сужением не построился (${e.message || e}), корпус прямой.`);
+    warn.push(t`Профиль со сужением не построился (${e.message || e}), корпус прямой.`);
     taper = 0; rise = 0; Hmax = H; setPlanes();
     outer = Manifold.extrude(outer2, H);
   }
@@ -9117,17 +9590,17 @@ function build(M, P) {
   const cavTrim = rise > 0.05 ? cavSolid.trimByPlane([-n[0], -n[1], -n[2]], -cCeil) : cavSolid;
   const shell = outer.subtract(cavTrim);
 
-  if (lost > 1 && lost / sect > 0.01) warn.push(`Скругление углов срезает ${lost.toFixed(0)} мм² контура сборки: уменьшите радиус или увеличьте запас.`);
+  if (lost > 1 && lost / sect > 0.01) warn.push(t`Скругление углов срезает ${lost.toFixed(0)} мм² контура сборки: уменьшите радиус или увеличьте запас.`);
   let out = 0;
   for (const c of P.cells || []) {
     let bad = false;
     for (let k = 0; k < 12 && !bad; k++) bad = !inPoly([c.x + c.r * Math.cos(k / 12 * 6.2832), c.y + c.r * Math.sin(k / 12 * 6.2832)], cavPoly);
     if (bad) out++;
   }
-  if (out) warn.push(`${out} банок выходят за внутреннюю полость: увеличьте зазор до стенок или уменьшите скругление.`);
-  if (w < 1.2) warn.push('Стенка тоньше 1,2 мм: корпус будет хрупким.');
-  if (P.joint === 'lap' && w < 1.6) warn.push('Для замка «шип-паз» нужна стенка не менее 1,6 мм.');
-  if (rise > 0.05 && rise > H * 0.8) warn.push(`Наклон ${rise} мм при высоте ${H} мм: крышка получится сильно скошенной.`);
+  if (out) warn.push(t`${out} банок выходят за внутреннюю полость: увеличьте зазор до стенок или уменьшите скругление.`);
+  if (w < 1.2) warn.push(t('Стенка тоньше 1,2 мм: корпус будет хрупким.'));
+  if (P.joint === 'lap' && w < 1.6) warn.push(t('Для замка «шип-паз» нужна стенка не менее 1,6 мм.'));
+  if (rise > 0.05 && rise > H * 0.8) warn.push(t`Наклон ${rise} мм при высоте ${H} мм: крышка получится сильно скошенной.`);
 
   const zs0 = zOn(cSplit, (bb0[0] + bb0[2]) / 2, (bb0[1] + bb0[3]) / 2);
   const zsMin = Math.min(...[[bb0[0], bb0[1]], [bb0[2], bb0[1]], [bb0[2], bb0[3]], [bb0[0], bb0[3]]].map(p => zOn(cSplit, p[0], p[1])));
@@ -9172,7 +9645,7 @@ function build(M, P) {
       });
     }
     for (const p of pts) if (!bosses.some(b => hyp(b, p) < rb * 1.6)) bosses.push(p);
-    if (!bosses.length) warn.push('Не удалось разместить винтовые бобышки: контур слишком мал.');
+    if (!bosses.length) warn.push(t('Не удалось разместить винтовые бобышки: контур слишком мал.'));
     const hd = P.screwD, pilot = hd * 0.85, thru = hd + 0.4, headD = hd * 2 + 0.6;
     const cyl = (r, h, z) => Manifold.cylinder(h, r, r, 32).translate([0, 0, z]);
     const at = (m, p) => m.translate([p[0], p[1], 0]);
@@ -9192,7 +9665,7 @@ function build(M, P) {
         if (rec > 0.5) lidP = lidP.subtract(at(cyl(headD / 2, rec + 0.1, zRoof - rec), p));
       }
     }
-    for (const c of P.cells || []) for (const b of bosses) if (hyp([c.x, c.y], b) < c.r + rb - 0.3) { warn.push('Винтовая бобышка пересекается с банкой: уменьшите диаметр бобышки или поменяйте раскладку.'); break; }
+    for (const c of P.cells || []) for (const b of bosses) if (hyp([c.x, c.y], b) < c.r + rb - 0.3) { warn.push(t('Винтовая бобышка пересекается с банкой: уменьшите диаметр бобышки или поменяйте раскладку.')); break; }
   }
 
   /* стороны контура: всё, что ставится на стенку, считается в этих координатах */
@@ -9213,15 +9686,15 @@ function build(M, P) {
   /* ушки крепления на нижней половине */
   const marks = [];
   for (const E of P.ears || []) {
-    if (!(E.edge >= 1 && E.edge <= raw.length)) { warn.push(`Ушко: нет стороны ${E.edge}.`); continue; }
-    const e = sides[E.edge - 1], uu = E.u == null || E.u === '' ? e.L / 2 : +E.u, t = E.t || 3.5, ln = E.len || 14, wd = E.w || 22;
-    if (!(uu >= 0 && uu <= e.L)) { warn.push(`Ушко на стороне ${E.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
+    if (!(E.edge >= 1 && E.edge <= raw.length)) { warn.push(t`Ушко: нет стороны ${E.edge}.`); continue; }
+    const e = sides[E.edge - 1], uu = E.u == null || E.u === '' ? e.L / 2 : +E.u, et = E.t || 3.5, ln = E.len || 14, wd = E.w || 22;
+    if (!(uu >= 0 && uu <= e.L)) { warn.push(t`Ушко на стороне ${E.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
     const off = wallOff(0) + ln / 2 - 2;
-    let ear = Manifold.cube([wd, ln + 4, t], true).translate([0, 0, t / 2]);
+    let ear = Manifold.cube([wd, ln + 4, et], true).translate([0, 0, et / 2]);
     ear = place(ear, e, uu, 0, off);
-    const hole = place(Manifold.cylinder(t + 2, (E.d || 5.5) / 2, (E.d || 5.5) / 2, 32, true).translate([0, 0, t / 2]), e, uu, 0, wallOff(0) + ln / 2 + 1);
+    const hole = place(Manifold.cylinder(et + 2, (E.d || 5.5) / 2, (E.d || 5.5) / 2, 32, true).translate([0, 0, et / 2]), e, uu, 0, wallOff(0) + ln / 2 + 1);
     baseP = baseP.add(ear).subtract(hole);
-    marks.push({ kind: 'ear', label: 'У' + (marks.filter(m => m.kind === 'ear').length + 1), p: [e.a[0] + e.d[0] * uu + e.n[0] * off, e.a[1] + e.d[1] * uu + e.n[1] * off, t], n: [e.n[0], e.n[1], 0], side: E.edge, line: E.line });
+    marks.push({ kind: 'ear', label: t('У') + (marks.filter(m => m.kind === 'ear').length + 1), p: [e.a[0] + e.d[0] * uu + e.n[0] * off, e.a[1] + e.d[1] * uu + e.n[1] * off, et], n: [e.n[0], e.n[1], 0], side: E.edge, line: E.line });
   }
 
   /* вырезы */
@@ -9230,13 +9703,13 @@ function build(M, P) {
     const wc = (C.w || 10) + fit, hc = (C.h || C.w || 10) + fit, rnd = C.shape === 'round';
     let cut, mark;
     if (C.face === 'side') {
-      if (!(C.edge >= 1 && C.edge <= raw.length)) { warn.push(`Вырез: нет стороны ${C.edge}.`); continue; }
+      if (!(C.edge >= 1 && C.edge <= raw.length)) { warn.push(t`Вырез: нет стороны ${C.edge}.`); continue; }
       const e = sides[C.edge - 1], uu = C.u == null || C.u === '' ? e.L / 2 : +C.u, z = C.v == null || C.v === '' ? H / 2 : +C.v, th = w + 12 + taper;
-      if (!(uu >= 0 && uu <= e.L)) { warn.push(`Вырез на стороне ${C.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
-      if (rnd && (uu - wc / 2 < 0 || uu + wc / 2 > e.L)) warn.push(`Круглый вырез Ø${wc.toFixed(0)} на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
-      if (!rnd && (uu - wc / 2 < -0.01 || uu + wc / 2 > e.L + 0.01)) warn.push(`Вырез на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
+      if (!(uu >= 0 && uu <= e.L)) { warn.push(t`Вырез на стороне ${C.edge} вне стороны (${uu.toFixed(0)} из ${e.L.toFixed(0)} мм).`); continue; }
+      if (rnd && (uu - wc / 2 < 0 || uu + wc / 2 > e.L)) warn.push(t`Круглый вырез Ø${wc.toFixed(0)} на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
+      if (!rnd && (uu - wc / 2 < -0.01 || uu + wc / 2 > e.L + 0.01)) warn.push(t`Вырез на стороне ${C.edge} выходит за её длину ${e.L.toFixed(0)} мм.`);
       const zTop = zOn(cTop, e.a[0] + e.d[0] * uu, e.a[1] + e.d[1] * uu);
-      if (z - hc / 2 < 0 || z + hc / 2 > zTop) warn.push(`Вырез на стороне ${C.edge} по высоте выходит за стенку (${(z - hc / 2).toFixed(0)}…${(z + hc / 2).toFixed(0)} при 0…${zTop.toFixed(0)} мм).`);
+      if (z - hc / 2 < 0 || z + hc / 2 > zTop) warn.push(t`Вырез на стороне ${C.edge} по высоте выходит за стенку (${(z - hc / 2).toFixed(0)}…${(z + hc / 2).toFixed(0)} при 0…${zTop.toFixed(0)} мм).`);
       const b = rnd ? Manifold.cylinder(th, wc / 2, wc / 2, 40, true).rotate([90, 0, 0]) : Manifold.cube([wc, th, hc], true);
       cut = place(b, e, uu, z, inflate + w / 2);
       mark = [e.a[0] + e.d[0] * uu + e.n[0] * wallOff(z), e.a[1] + e.d[1] * uu + e.n[1] * wallOff(z), z];
@@ -9248,12 +9721,12 @@ function build(M, P) {
       const b = rnd ? Manifold.cylinder(hh, wc / 2, wc / 2, 40) : Manifold.cube([wc, hc, hh]);
       cut = b.translate([(rnd ? 0 : -wc / 2) + px, (rnd ? 0 : -hc / 2) + py, z1]);
       if (top && (!inPoly([px, py], poly) || !inPoly([px + wc / 2, py], poly) || !inPoly([px, py + hc / 2], poly)))
-        warn.push(`Вырез сверху в точке ${px.toFixed(0)}×${py.toFixed(0)} заходит за контур.`);
+        warn.push(t`Вырез сверху в точке ${px.toFixed(0)}×${py.toFixed(0)} заходит за контур.`);
       mark = [px, py, top ? zTop : 0];
     }
     baseP = baseP.subtract(cut); lidP = lidP.subtract(cut);
     const mn = C.face === 'side' ? [sides[C.edge - 1].n[0], sides[C.edge - 1].n[1], 0] : [0, 0, C.face === 'top' ? 1 : -1];
-    marks.push({ kind: 'cut', label: 'В' + (marks.filter(m => m.kind === 'cut').length + 1), p: mark, n: mn, side: C.edge || 0, face: C.face, line: C.line });
+    marks.push({ kind: 'cut', label: t('В') + (marks.filter(m => m.kind === 'cut').length + 1), p: mark, n: mn, side: C.edge || 0, face: C.face, line: C.line });
   }
 
   /* стойки BMS: плата на банках крепится к потолку (сверху) или к дну (снизу) */
@@ -9270,17 +9743,17 @@ function build(M, P) {
       if (!inPoly([x, y], cavPoly)) { lostStands++; continue; }
       const zc = zOn(cCeil, x, y);                       // потолок полости в этой точке
       if (top) {
-        if (zc - tb < stand + 2) { warn.push('Стойки BMS не помещаются: полость ниже, чем нужно.'); break; }
+        if (zc - tb < stand + 2) { warn.push(t('Стойки BMS не помещаются: полость ниже, чем нужно.')); break; }
         lidP = lidP.add(Manifold.cylinder(stand + 0.4, rp, rp, 24).translate([x, y, zc - stand]));
         lidP = lidP.subtract(Manifold.cylinder(6, rp * 0.4, rp * 0.4, 16).translate([x, y, zc - stand - 0.2]));
       } else {
         baseP = baseP.add(Manifold.cylinder(stand + 0.4, rp, rp, 24).translate([x, y, tb - 0.2 + 0.4]));
         baseP = baseP.subtract(Manifold.cylinder(6, rp * 0.4, rp * 0.4, 16).translate([x, y, tb + stand - 6]));
         // стойки от дна стоят на пути банок, от потолка — над ними
-        for (const c of P.cells || []) if (Math.hypot(c.x - x, c.y - y) < c.r + rp - 0.3) { warn.push('Стойка BMS от дна попадает на банку: сдвиньте плату.'); break; }
+        for (const c of P.cells || []) if (Math.hypot(c.x - x, c.y - y) < c.r + rp - 0.3) { warn.push(t('Стойка BMS от дна попадает на банку: сдвиньте плату.')); break; }
       }
     }
-    if (lostStands) warn.push(`Стойки BMS вне полости (${lostStands} шт.): плата выходит за контур, стойки не построены.`);
+    if (lostStands) warn.push(t`Стойки BMS вне полости (${lostStands} шт.): плата выходит за контур, стойки не построены.`);
   }
 
   const preview = [{ name: 'base', kind: 'base', mesh: meshOf(baseP) }, { name: 'lid', kind: 'lid', mesh: meshOf(lidP) }];
@@ -9297,7 +9770,7 @@ function build(M, P) {
       const big = Math.max(...vols), small = Math.min(...vols);
       tiny = Math.min(tiny, small / Math.max(1e-9, big));
       parts.forEach((m, i) => out2.push({ name: `${kind === 'base' ? 'nizh' : 'kryshka'}${'_' + (i + 1) + 'of' + parts.length}`, kind, mesh: meshOf(m) }));
-      warn.push(`${kind === 'base' ? 'Нижняя часть' : 'Крышка'} не помещается на стол: ${parts.length} частей со ступенчатым стыком под клей, самая мелкая — ${(small / big * 100).toFixed(0)} % от крупной.`);
+      warn.push(t`${kind === 'base' ? t('Нижняя часть') : t('Крышка')} не помещается на стол: ${parts.length} частей со ступенчатым стыком под клей, самая мелкая — ${(small / big * 100).toFixed(0)} % от крупной.`);
     } else parts.forEach(m => out2.push({ name: kind === 'base' ? 'nizh' : 'kryshka', kind, mesh: meshOf(m) }));
   }
   info.tinyPart = tiny;
@@ -9309,7 +9782,7 @@ function splitForBed(M, solid, bed, clr, lap, warn) {
   const { Manifold } = M;
   if (!bed || !bed.on) return [solid];
   const bx = bed.x, by = bed.y;
-  if (!(bx > 20) || !(by > 20)) { warn.push('Стол принтера меньше 20 мм: деление пропущено.'); return [solid]; }
+  if (!(bx > 20) || !(by > 20)) { warn.push(t('Стол принтера меньше 20 мм: деление пропущено.')); return [solid]; }
   const BIG = 1e4, out = [];
   const box = (x0, x1, y0, y1, z0, z1) => Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]);
   const fits = (ex, ey) => (ex <= bx && ey <= by) || (ex <= by && ey <= bx);
@@ -9356,7 +9829,7 @@ function splitForBed(M, solid, bed, clr, lap, warn) {
   for (const m of out) {
     const b = m.boundingBox();
     if (!fits(b.max[0] - b.min[0], b.max[1] - b.min[1]) && warn)
-      warn.push(`Кусок ${(b.max[0] - b.min[0]).toFixed(0)}×${(b.max[1] - b.min[1]).toFixed(0)} мм не влез на стол ${bx}×${by} — уменьшите нахлёст или добавьте резку.`);
+      warn.push(t`Кусок ${(b.max[0] - b.min[0]).toFixed(0)}×${(b.max[1] - b.min[1]).toFixed(0)} мм не влез на стол ${bx}×${by} — уменьшите нахлёст или добавьте резку.`);
   }
   return out;
 }
@@ -9515,16 +9988,16 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 const gl3d = window.GL3D($('gl'));
 let scene = null, ruler = [], frame = 0;
 const col = (g, l = 55) => g < 0 ? '#59626b' : `hsl(${(g * 137.5) % 360} 65% ${l}%)`;
-const fmt = (x, n = 0) => x.toFixed(n).replace('.', ',');
+const fmt = (x, n = 0) => { const v = x.toFixed(n); return I18N.lang === 'ru' ? v.replace('.', ',') : v; };
 /* короткая запись в журнал: он же уходит в отчёт на GitHub */
 const LOG = (tag, msg) => { try { if (window.DIAG) window.DIAG.log(tag, msg); } catch (e) {} };
 
 /* Готовые типоразмеры вырезов: [название, форма, ширина, высота].
    Размеры типовые, по паспорту разъёма; зазор на посадку добавляет «Зазор в вырезах». */
 const CUT_KINDS = {
-  gland7: ['кабель PG7, Ø12,5', 'round', 12.5],
-  gland9: ['кабель PG9, Ø15,2', 'round', 15.2],
-  gland11: ['кабель PG11, Ø18,6', 'round', 18.6],
+  gland7: [t('кабель PG7, Ø12,5'), 'round', 12.5],
+  gland9: [t('кабель PG9, Ø15,2'), 'round', 15.2],
+  gland11: [t('кабель PG11, Ø18,6'), 'round', 18.6],
   xt60: ['XT60', 'rect', 16.4, 8.4],
   xt90: ['XT90', 'rect', 20.4, 10.4],
   anderson: ['Anderson 50A', 'rect', 36, 12.6],
@@ -9532,14 +10005,14 @@ const CUT_KINDS = {
   dc4017: ['DC 4,0×1,7', 'round', 6.2],
   usba: ['USB-A', 'rect', 13.5, 6],
   usbc: ['USB-C', 'rect', 9.2, 3.6],
-  switch12: ['кнопка Ø12', 'round', 12.2],
-  switch16: ['кнопка Ø16', 'round', 16.2],
-  switch19: ['кнопка Ø19', 'round', 19.2],
-  lock16: ['личинка замка Ø16', 'round', 16.2],
-  lock19: ['личинка замка Ø19', 'round', 19.2],
-  keylock: ['ключ-замок 12×16', 'rect', 12, 16],
+  switch12: [t('кнопка Ø12'), 'round', 12.2],
+  switch16: [t('кнопка Ø16'), 'round', 16.2],
+  switch19: [t('кнопка Ø19'), 'round', 19.2],
+  lock16: [t('личинка замка Ø16'), 'round', 16.2],
+  lock19: [t('личинка замка Ø19'), 'round', 19.2],
+  keylock: [t('ключ-замок 12×16'), 'rect', 12, 16],
   xlr: ['XLR Ø24', 'round', 24.2],
-  display: ['дисплей 60×25', 'rect', 60, 25],
+  display: [t('дисплей 60×25'), 'rect', 60, 25],
 };
 
 /* ---------- состояние ---------- */
@@ -9583,7 +10056,7 @@ function setLead(key, w) {
   const a = -s.bang * Math.PI / 180, dx = w.x - c.x, dy = w.y - c.y;
   s[key] = { lx: dx * Math.cos(a) - dy * Math.sin(a), ly: dx * Math.sin(a) + dy * Math.cos(a), z };
 }
-const LEAD_INFO = { leadMinus: ['B−', '#e0554b', '#c0392b'], leadCm: ['C−', '#e0a13a', '#b9770e'], leadBal: ['БАЛ', '#4caf6d', '#2c7a4b'] };
+const LEAD_INFO = { leadMinus: ['B−', '#e0554b', '#c0392b'], leadCm: ['C−', '#e0a13a', '#b9770e'], leadBal: [t('БАЛ'), '#4caf6d', '#2c7a4b'] };
 /* где у платы B−/C− (минус) и B+/C+ (плюс); клик по 3D важнее выбора стороны */
 function bmsPads() {
   const neg = bmsPad(s.bmsNeg || 'left'), pl = bmsPad(padOpposite(s.bmsNeg || 'left'));
@@ -9709,7 +10182,7 @@ function groupsFor(Lx) {
     : Geom.autoGroups(Lx.cells, Lx.m, s.pack, s.S, s.P, { bms: leadToBms() ? bmsPads() : null });
 }
 function recompute() {
-  busy++; stopPool(); $('smart').disabled = false; $('smart').textContent = 'Умная расстановка';
+  busy++; stopPool(); $('smart').disabled = false; $('smart').textContent = t('Умная расстановка');
   syncInputs();
   const bad = ['d', 'len', 'S', 'P', 'h', 'wall'].filter(k => !(s[k] > 0));
   if (bad.length || s.d < 5 || s.wall < 0.3 || s.S > 100 || s.P > 60) return;
@@ -9723,7 +10196,7 @@ function recompute() {
   }
   L = Geom.layout(s, poly, keep);
   const baseGroups = () => groupsFor(L);
-  LOG('раскладка', `${s.S}S${s.P}P · ${s.shape} ${s.pack} · ячеек ${L.cells.length} · ${s.layout}`);
+  LOG(t('раскладка'), t`${s.S}S${s.P}P · ${s.shape} ${s.pack} · ячеек ${L.cells.length} · ${s.layout}`);
   if (onSide()) {
     const assigned = () => manual && manual.group.length === L.cells.length ? manual.group : baseGroups();
     group = assigned();
@@ -9784,76 +10257,76 @@ function stats() {
   scene = null;
   const need = s.S * s.P, have = L.cells.length, W = [];
   const add = (t, c = '') => W.push(`<div class="w ${c}">${t}</div>`);
-  if (L.tooBig) add('Слишком большой корпус для такой мелкой решётки.', 'e');
-  if (caseRes) caseRes.warnings.forEach(w => add('Корпус: ' + w));
-  if (have < need) add(`Не помещается: нужно ${need}, мест ${have}. Не хватает ${need - have}.`, 'e');
-  else add(`Помещается: ${need} банок, свободных мест ${have - need}.`, 'ok');
-  if (s.bmsPos !== 'none' && !bmsInside(s.bmsX, s.bmsY)) add('BMS выходит за контур корпуса: передвиньте или поверните её.', 'e');
+  if (L.tooBig) add(t('Слишком большой корпус для такой мелкой решётки.'), 'e');
+  if (caseRes) caseRes.warnings.forEach(w => add(t('Корпус: ') + w));
+  if (have < need) add(t`Не помещается: нужно ${need}, мест ${have}. Не хватает ${need - have}.`, 'e');
+  else add(t`Помещается: ${need} банок, свободных мест ${have - need}.`, 'ok');
+  if (s.bmsPos !== 'none' && !bmsInside(s.bmsX, s.bmsY)) add(t('BMS выходит за контур корпуса: передвиньте или поверните её.'), 'e');
   if (onCells()) {
     const gap = s.bmsStand > 0 ? s.bmsStand : (s.bmsIns || 0);
-    add(`BMS лежит на торцах банок: под платой изоляционный лист ${fmt(s.bmsIns, 1)} мм, между ним и платой ${fmt(gap, 1)} мм. ` +
-      (s.c_bmsMount ? 'Стойки М3 напечатаются в корпусе.' : 'Стойки в корпусе выключены — плату крепите отдельно.'));
-    if ((s.bmsIns || 0) > gap + 0.01) add(`Изоляция ${fmt(s.bmsIns, 1)} мм толще зазора под платой ${fmt(gap, 1)} мм: плата ляжет на изоляцию с натягом.`, 'e');
+    add(t`BMS лежит на торцах банок: под платой изоляционный лист ${fmt(s.bmsIns, 1)} мм, между ним и платой ${fmt(gap, 1)} мм. ` +
+      (s.c_bmsMount ? t('Стойки М3 напечатаются в корпусе.') : t('Стойки в корпусе выключены — плату крепите отдельно.')));
+    if ((s.bmsIns || 0) > gap + 0.01) add(t`Изоляция ${fmt(s.bmsIns, 1)} мм толще зазора под платой ${fmt(gap, 1)} мм: плата ляжет на изоляцию с натягом.`, 'e');
   }
   if (onSide()) {
-    add('BMS прижата к боковинам банок: проложите сплошной электрокартон или тонкий текстолит. Ножки на плате могут проткнуть термоусадку, а под ней минус банки.');
-    if (s.bw > s.len) add(`Плата шириной ${s.bw} мм выступает за длину банки ${s.len} мм.`);
-    if (L.cells.some((c, i) => group[i] >= 0 && underBms(c))) add('BMS пересекается с банками: передвиньте плату.', 'e');
+    add(t('BMS прижата к боковинам банок: проложите сплошной электрокартон или тонкий текстолит. Ножки на плате могут проткнуть термоусадку, а под ней минус банки.'));
+    if (s.bw > s.len) add(t`Плата шириной ${s.bw} мм выступает за длину банки ${s.len} мм.`);
+    if (L.cells.some((c, i) => group[i] >= 0 && underBms(c))) add(t('BMS пересекается с банками: передвиньте плату.'), 'e');
   }
   const d = dims();
-  if (d && d.t > s.depth) add(`Не хватает глубины: сборке нужно ≈${fmt(d.t, 1)} мм, есть ${s.depth}.`, 'e');
+  if (d && d.t > s.depth) add(t`Не хватает глубины: сборке нужно ≈${fmt(d.t, 1)} мм, есть ${s.depth}.`, 'e');
   if (have >= need) {
     const list = a => a.map(g => g + 1).join(', ');
-    if (ev.wrong.length) add(`В группах не ${s.P} банок: ${list(ev.wrong)}.`, 'e');
+    if (ev.wrong.length) add(t`В группах не ${s.P} банок: ${list(ev.wrong)}.`, 'e');
     if (ev.broken.length) add(s.allowSplit
-      ? `Группы разорваны (банки не соседние): ${list(ev.broken)}. Разрывы разрешены галочкой.`
-      : `Группы разорваны (банки не соседние): ${list(ev.broken)}. Включите «Разрывать группы» в «Компоновке» или нажмите «Умная расстановка».`, 'e');
+      ? t`Группы разорваны (банки не соседние): ${list(ev.broken)}. Разрывы разрешены галочкой.`
+      : t`Группы разорваны (банки не соседние): ${list(ev.broken)}. Включите «Разрывать группы» в «Компоновке» или нажмите «Умная расстановка».`, 'e');
     const no = ev.links.map((n, i) => n ? -1 : i).filter(i => i >= 0);
-    if (no.length) add(`Нет прямого контакта между группами: ${no.map(i => (i + 1) + '→' + (i + 2)).join(', ')}. Нужна перемычка проводом.`, 'e');
+    if (no.length) add(t`Нет прямого контакта между группами: ${no.map(i => (i + 1) + '→' + (i + 2)).join(', ')}. Нужна перемычка проводом.`, 'e');
     const weak = ev.links.map((n, i) => n && n < Math.ceil(s.P / 2) ? i : -1).filter(i => i >= 0);
-    if (weak.length) add(`Слабый переход (контактов меньше ${Math.ceil(s.P / 2)}), усильте ленту: ${weak.map(i => (i + 1) + '→' + (i + 2)).join(', ')}.`, 'e');
-    if (!weak.length && !no.length) add(`Серия: каждый переход ${Math.min(...ev.links)}–${Math.max(...ev.links)} контактов из ${s.P} возможных.`, 'ok');
+    if (weak.length) add(t`Слабый переход (контактов меньше ${Math.ceil(s.P / 2)}), усильте ленту: ${weak.map(i => (i + 1) + '→' + (i + 2)).join(', ')}.`, 'e');
+    if (!weak.length && !no.length) add(t`Серия: каждый переход ${Math.min(...ev.links)}–${Math.max(...ev.links)} контактов из ${s.P} возможных.`, 'ok');
     {
       const parMax = Math.floor(need * (s.P - 1) / 2);
       const note = s.pack === 'hex'
-        ? (s.P >= 4 ? ' «Каждая с каждой» при 4P+ в сотах невозможна геометрически — банки уложены максимально плотно.' : '')
-        : (s.P >= 3 ? ' В сетке «каждая с каждой» при 3P+ невозможна — банки уложены в плотный блок.' : '');
-      add(`Параллельные контакты: ${ev.parEdges} из ${parMax}, минимум ${ev.parMin} из ${s.P - 1} соседей у банки.${note}`);
+        ? (s.P >= 4 ? t(' «Каждая с каждой» при 4P+ в сотах невозможна геометрически — банки уложены максимально плотно.') : '')
+        : (s.P >= 3 ? t(' В сетке «каждая с каждой» при 3P+ невозможна — банки уложены в плотный блок.') : '');
+      add(t`Параллельные контакты: ${ev.parEdges} из ${parMax}, минимум ${ev.parMin} из ${s.P - 1} соседей у банки.${note}`);
     }
-    if (ev.maxStep > 1) add(`Между соседними банками до ${fmt((ev.maxStep + 1) * s.vmax)} В. Обязательны изоляционные прокладки под лентой и между рядами.`);
+    if (ev.maxStep > 1) add(t`Между соседними банками до ${fmt((ev.maxStep + 1) * s.vmax)} В. Обязательны изоляционные прокладки под лентой и между рядами.`);
   }
   const ic = s.load / s.P;
-  if (ic > s.imax) add(`Ток на банку ${fmt(ic, 1)} А выше допустимых ${s.imax} А.`, 'e');
-  if (s.pack === 'holder' && Math.min(s.hx, s.hy) < s.d + 2 * s.fit + s.wall) add('Модуль холдера мал для такой банки и стенки: кольца пересекают соседние места.', 'e');
-  if (s.wall < 0.8) add('Стенка тоньше 0,8 мм: при сопле 0,4 мм это один проход, деталь будет хрупкой.');
-  if (L.m.px - s.d < 1) add(`Между банками всего ${fmt(L.m.px - s.d, 2)} мм. При повреждении термоусадки корпуса банок (это минус) могут замкнуться.`);
+  if (ic > s.imax) add(t`Ток на банку ${fmt(ic, 1)} А выше допустимых ${s.imax} А.`, 'e');
+  if (s.pack === 'holder' && Math.min(s.hx, s.hy) < s.d + 2 * s.fit + s.wall) add(t('Модуль холдера мал для такой банки и стенки: кольца пересекают соседние места.'), 'e');
+  if (s.wall < 0.8) add(t('Стенка тоньше 0,8 мм: при сопле 0,4 мм это один проход, деталь будет хрупкой.'));
+  if (L.m.px - s.d < 1) add(t`Между банками всего ${fmt(L.m.px - s.d, 2)} мм. При повреждении термоусадки корпуса банок (это минус) могут замкнуться.`);
   // выводы: либо B− и B+ рядом, либо оба у платы BMS
   const bbD = bbDistance();
   const leads = leadToBms() ? leadLengths() : null;
   if (have >= need && leads) {
-    if (leads.minus > L.m.px * 2.5) add(`Минус сборки далеко от B−/C− (${fmt(leads.minus)} мм): нажмите «Поставить плату к минусу» или смените сторону B−/C−.`);
-    else if (leads.plus > L.m.px * 6) add(`Минус у платы (${fmt(leads.minus)} мм), зато плюс идёт через сборку (${fmt(leads.plus)} мм).`);
-    else add(`Выводы короткие: B− ${fmt(leads.minus)} мм, B+ ${fmt(leads.plus)} мм.`, 'ok');
+    if (leads.minus > L.m.px * 2.5) add(t`Минус сборки далеко от B−/C− (${fmt(leads.minus)} мм): нажмите «Поставить плату к минусу» или смените сторону B−/C−.`);
+    else if (leads.plus > L.m.px * 6) add(t`Минус у платы (${fmt(leads.minus)} мм), зато плюс идёт через сборку (${fmt(leads.plus)} мм).`);
+    else add(t`Выводы короткие: B− ${fmt(leads.minus)} мм, B+ ${fmt(leads.plus)} мм.`, 'ok');
   } else if (bbD != null && have >= need) {
-    if (bbD > L.m.px * 2.5) add(`B− и B+ разнесены на ≈${fmt(bbD)} мм — силовой провод пойдёт через всю сборку. Развёрните раскладку или переставьте группы вручную.`);
-    else add(`B− и B+ рядом (≈${fmt(bbD)} мм) — силовой провод короткий.`, 'ok');
+    if (bbD > L.m.px * 2.5) add(t`B− и B+ разнесены на ≈${fmt(bbD)} мм — силовой провод пойдёт через всю сборку. Развёрните раскладку или переставьте группы вручную.`);
+    else add(t`B− и B+ рядом (≈${fmt(bbD)} мм) — силовой провод короткий.`, 'ok');
   }
-  if (have >= need && s.leadBal) { const ws = wireSummary(); if (ws) add(`Балансировочные провода: самый длинный B${ws.max.i} — ${fmt(ws.max.total)} мм (с запасом ${fmt(+s.balSlack || 0)}), всего ${fmt(ws.sum / 1000, 2)} м на ${ws.w.length} жил.`, 'ok'); }
+  if (have >= need && s.leadBal) { const ws = wireSummary(); if (ws) add(t`Балансировочные провода: самый длинный B${ws.max.i} — ${fmt(ws.max.total)} мм (с запасом ${fmt(+s.balSlack || 0)}), всего ${fmt(ws.sum / 1000, 2)} м на ${ws.w.length} жил.`, 'ok'); }
   $('warn').innerHTML = W.join('');
   const pieces = stripPiecesCount();
   const rows = [
-    ['Конфигурация', `${s.S}S${s.P}P, ${need} шт.`],
-    ['Напряжение ном. / макс.', `${fmt(s.S * s.vnom, 1)} / ${fmt(s.S * s.vmax, 1)} В`],
-    ['Ёмкость', `${fmt(s.P * s.ah, 1)} Ач`],
-    ['Энергия', `${fmt(s.S * s.vnom * s.P * s.ah)} Вт·ч`],
-    ['Ток на банку', `${fmt(ic, 1)} А`],
-    ['Масса банок', `${fmt(need * s.mass / 1000, 1)} кг`],
-    ['Габарит сборки', d ? `${fmt(d.w)} × ${fmt(d.h)} мм` : '—'],
-    ['Толщина сборки', d ? `≈${fmt(d.t, 1)} мм` : '—'],
-    ['Шаг банок', s.pack === 'holder' ? `${s.hx} × ${s.hy} мм` : `${fmt(L.m.px, 2)} мм`],
-    ['Лента (обе стороны)', `≈${fmt(stripLength() / 1000, 2)} м, ${pieces} кусков`],
-    ['B− / B+', `гр. 1 сверху / гр. ${s.S} ${s.S % 2 ? 'снизу' : 'сверху'}` + (bbD != null ? `, ≈${fmt(bbD)} мм` : '')],
-    ...(leads ? [['Выводы до BMS', `B− ${fmt(leads.minus)} мм · B+ ${fmt(leads.plus)} мм`]] : []),
+    [t('Конфигурация'), t`${s.S}S${s.P}P, ${need} шт.`],
+    [t('Напряжение ном. / макс.'), t`${fmt(s.S * s.vnom, 1)} / ${fmt(s.S * s.vmax, 1)} В`],
+    [t('Ёмкость'), t`${fmt(s.P * s.ah, 1)} Ач`],
+    [t('Энергия'), t`${fmt(s.S * s.vnom * s.P * s.ah)} Вт·ч`],
+    [t('Ток на банку'), t`${fmt(ic, 1)} А`],
+    [t('Масса банок'), t`${fmt(need * s.mass / 1000, 1)} кг`],
+    [t('Габарит сборки'), d ? t`${fmt(d.w)} × ${fmt(d.h)} мм` : '—'],
+    [t('Толщина сборки'), d ? t`≈${fmt(d.t, 1)} мм` : '—'],
+    [t('Шаг банок'), s.pack === 'holder' ? t`${s.hx} × ${s.hy} мм` : t`${fmt(L.m.px, 2)} мм`],
+    [t('Лента (обе стороны)'), t`≈${fmt(stripLength() / 1000, 2)} м, ${pieces} кусков`],
+    ['B− / B+', t`гр. 1 сверху / гр. ${s.S} ${s.S % 2 ? t('снизу') : t('сверху')}` + (bbD != null ? t`, ≈${fmt(bbD)} мм` : '')],
+    ...(leads ? [[t('Выводы до BMS'), t`B− ${fmt(leads.minus)} мм · B+ ${fmt(leads.plus)} мм`]] : []),
   ];
   $('stats').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
 }
@@ -9996,7 +10469,7 @@ function drawLeads(c, X, Y) {
     // точка на площадке платы
     c.beginPath(); c.arc(X(to.x), Y(to.y), 4, 0, 7); c.fillStyle = color; c.fill();
     const d = Math.hypot(from.x - to.x, from.y - to.y);
-    label(`${text} ${fmt(d)} мм`, (X(from.x) + X(to.x)) / 2, (Y(from.y) + Y(to.y)) / 2 - 14);
+    label(t`${text} ${fmt(d)} мм`, (X(from.x) + X(to.x)) / 2, (Y(from.y) + Y(to.y)) / 2 - 14);
   };
   one(centroid(0), pads.minus, 'B−', '#c0392b');
   one(centroid(s.S - 1), pads.plus, 'B+', '#2c3e9b');
@@ -10166,21 +10639,21 @@ function paint() {
       if (hover && drawPts.length) {
         const p = drawPts[drawPts.length - 1];
         ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(tf.X(p.x), tf.Y(p.y)); ctx.lineTo(tf.X(hover.x), tf.Y(hover.y)); ctx.stroke(); ctx.setLineDash([]);
-        label(`${fmt(Math.hypot(hover.x - p.x, hover.y - p.y), 0)} мм · ${fmt(Math.atan2(hover.y - p.y, hover.x - p.x) * 180 / Math.PI, 0)}°`, tf.X(hover.x), tf.Y(hover.y) - 16);
+        label(t`${fmt(Math.hypot(hover.x - p.x, hover.y - p.y), 0)} мм · ${fmt(Math.atan2(hover.y - p.y, hover.x - p.x) * 180 / Math.PI, 0)}°`, tf.X(hover.x), tf.Y(hover.y) - 16);
       }
     }
   }
   $('hint').textContent = view === 'case'
-    ? (caseTool === 'view' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг. Клик по метке В…/У… показывает её строку в списке.'
-      : caseTool === 'bms' ? 'Клик по корпусу — поставить B−, C− или разъём балансировки (метки едут вместе с платой BMS); провода и длины считаются сразу.'
-      : caseTool === 'cut' ? 'Клик по стенке или крышке — вырез из списка. Вращение — Shift+тянуть.'
-      : 'Клик по стенке — ушко крепления. Вращение — Shift+тянуть.')
-    : view === '3d' || view === 'stl' ? 'Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг.'
-    : tool === 'edit' ? 'Тяните стороны или точки. Клик по стороне выбирает её, Shift+клик — вторую (опорную); привязки сохраняются. Двойной клик по стороне добавляет точку, по точке — удаляет.'
-    : tool === 'draw' ? 'Кликайте точки (углы 0/45/90° прилипают) или задайте длину и угол сверху. Клик по первой точке замыкает, Esc отменяет.'
-    : tool === 'ruler' ? 'Кликните две точки. Прилипает к углам, центрам банок, сторонам и перпендикуляру. Esc сбрасывает.'
-    : tool === 'paint' ? 'Клик по банке назначает ей номер группы из поля. 0 убирает банку из сборки.'
-    : tool === 'bms' ? 'Кликните, где должен быть центр BMS, и при необходимости перетащите. Поворот и сторона — в разделе BMS слева.' : 'BMS можно перетаскивать. Пустое место — сдвиг вида, колесо — масштаб.' + (view === 'bot' ? ' Вид снизу зеркальный, как если перевернуть сборку.' : '');
+    ? (caseTool === 'view' ? t('Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг. Клик по метке В…/У… показывает её строку в списке.')
+      : caseTool === 'bms' ? t('Клик по корпусу — поставить B−, C− или разъём балансировки (метки едут вместе с платой BMS); провода и длины считаются сразу.')
+      : caseTool === 'cut' ? t('Клик по стенке или крышке — вырез из списка. Вращение — Shift+тянуть.')
+      : t('Клик по стенке — ушко крепления. Вращение — Shift+тянуть.'))
+    : view === '3d' || view === 'stl' ? t('Тяните мышью для вращения, колесо — масштаб, Shift+тянуть — сдвиг.')
+    : tool === 'edit' ? t('Тяните стороны или точки. Клик по стороне выбирает её, Shift+клик — вторую (опорную); привязки сохраняются. Двойной клик по стороне добавляет точку, по точке — удаляет.')
+    : tool === 'draw' ? t('Кликайте точки (углы 0/45/90° прилипают) или задайте длину и угол сверху. Клик по первой точке замыкает, Esc отменяет.')
+    : tool === 'ruler' ? t('Кликните две точки. Прилипает к углам, центрам банок, сторонам и перпендикуляру. Esc сбрасывает.')
+    : tool === 'paint' ? t('Клик по банке назначает ей номер группы из поля. 0 убирает банку из сборки.')
+    : tool === 'bms' ? t('Кликните, где должен быть центр BMS, и при необходимости перетащите. Поворот и сторона — в разделе BMS слева.') : t('BMS можно перетаскивать. Пустое место — сдвиг вида, колесо — масштаб.') + (view === 'bot' ? t(' Вид снизу зеркальный, как если перевернуть сборку.') : '');
 }
 
 /* ---------- размеры и привязки ---------- */
@@ -10190,14 +10663,14 @@ function label(t, x, y) {
 }
 const edgeAngle = i => { const a = poly[i], b = poly[(i + 1) % poly.length]; return Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; };
 const wrap90 = d => ((d + 90) % 180 + 180) % 180 - 90;
-const conName = c => c.t === 'h' ? `Сторона ${c.e + 1}: горизонтально` : c.t === 'v' ? `Сторона ${c.e + 1}: вертикально`
-  : c.t === 'len' ? `Сторона ${c.e + 1}: длина ${c.val} мм` : c.t === 'ang' ? `Сторона ${c.e + 1}: угол ${fmt(c.val, 1)}°`
-  : Math.abs(c.val) < .01 ? `${c.e + 1} ∥ ${c.f + 1}` : Math.abs(Math.abs(c.val) - 90) < .01 ? `${c.e + 1} ⟂ ${c.f + 1}` : `${c.e + 1} к ${c.f + 1}: ${fmt(Math.abs(c.val), 1)}°`;
+const conName = c => c.t === 'h' ? t`Сторона ${c.e + 1}: горизонтально` : c.t === 'v' ? t`Сторона ${c.e + 1}: вертикально`
+  : c.t === 'len' ? t`Сторона ${c.e + 1}: длина ${c.val} мм` : c.t === 'ang' ? t`Сторона ${c.e + 1}: угол ${fmt(c.val, 1)}°`
+  : Math.abs(c.val) < .01 ? `${c.e + 1} ∥ ${c.f + 1}` : Math.abs(Math.abs(c.val) - 90) < .01 ? `${c.e + 1} ⟂ ${c.f + 1}` : t`${c.e + 1} к ${c.f + 1}: ${fmt(Math.abs(c.val), 1)}°`;
 function dimPanel() {
   $('dim').hidden = tool !== 'edit' || view === '3d' || view === 'stl' || view === 'case';
   if (sel >= poly.length) sel = -1;
   $('dimBody').hidden = sel < 0;
-  $('dimTitle').textContent = sel < 0 ? 'Щёлкните по стороне' : `Сторона ${sel + 1}`;
+  $('dimTitle').textContent = sel < 0 ? t('Щёлкните по стороне') : t`Сторона ${sel + 1}`;
   if (sel >= 0) {
     const a = poly[sel], b = poly[(sel + 1) % poly.length], prev = $('eRef').value;
     if (document.activeElement !== $('eLen')) $('eLen').value = Math.round(Math.hypot(b.x - a.x, b.y - a.y) * 10) / 10;
@@ -10224,7 +10697,7 @@ function addCon(c) {
   const dir = t => ['h', 'v', 'ang', 'rel'].includes(t);
   const list = s.cons.filter(o => !(o.e === c.e && (c.t === 'len' ? o.t === 'len' : dir(o.t) && (c.t !== 'rel' || o.t !== 'rel' || o.f === c.f))));
   const ok = applyCons([...list, c]);
-  $('dimMsg').textContent = ok ? '' : 'Противоречит другим привязкам — не применено. Удалите лишнюю из списка.';
+  $('dimMsg').textContent = ok ? '' : t('Противоречит другим привязкам — не применено. Удалите лишнюю из списка.');
   if (ok) recompute(); else dimPanel();
 }
 const signed = v => { const f = +$('eRef').value, cur = wrap90(edgeAngle(sel) - edgeAngle(f)); return Math.abs(wrap90(cur - v)) <= Math.abs(wrap90(cur + v)) ? v : -v; };
@@ -10245,7 +10718,7 @@ $('eStraight').onclick = () => {
     if (t && Geom.solve(poly, [...list, { t, e: i }]).ok) { list.push({ t, e: i }); n++; }
   });
   if (n && applyCons(list)) recompute();
-  $('dimMsg').textContent = n ? `Выровнено сторон: ${n}.` : 'Почти ровных сторон без привязки нет.';
+  $('dimMsg').textContent = n ? t`Выровнено сторон: ${n}.` : t('Почти ровных сторон без привязки нет.');
 };
 /* при добавлении/удалении точки перенумеровываем привязки */
 function insertPoint(j, p) {
@@ -10330,20 +10803,20 @@ async function optimizeHere(job, run) {
   return best;
 }
 $('smart').onclick = async () => {
-  if (!L || L.cells.length < s.S * s.P) { say('Сначала добейтесь, чтобы все банки помещались.'); return; }
-  const run = ++busy, t = performance.now();
+  if (!L || L.cells.length < s.S * s.P) { say(t('Сначала добейтесь, чтобы все банки помещались.')); return; }
+  const run = ++busy, t0 = performance.now();
   const startAuto = Geom.autoGroups(L.cells, L.m, s.pack, s.S, s.P, { bms: leadToBms() ? bmsPads() : null });
   const startFactory = Geom.factoryGroups(L.cells, L.m, s.pack, s.S, s.P);
   const start = s.layout === 'factory' ? startFactory : startAuto;
   const alt = s.layout === 'factory' ? startAuto : startFactory;
   const used = L.cells.filter((_, i) => start[i] >= 0), mx = used.reduce((v, c) => v + c.x, 0) / used.length, my = used.reduce((v, c) => v + c.y, 0) / used.length;
   const job = { nb, S: s.S, P: s.P, start, alt, pos: L.cells.map(c => ({ x: c.x, y: c.y })), bms: leadToBms() ? bmsPads() : null, cost: L.cells.map(c => 1 * Math.hypot(c.x - mx, c.y - my) / L.m.px + (onSide() && underBms(c) ? 5000 : 0)) };
-  $('smart').disabled = true; $('smart').textContent = 'Считаю…';
-  LOG('отжиг', `старт ${s.S}S${s.P}P, потоков ${navigator.hardwareConcurrency || '?'}`);
+  $('smart').disabled = true; $('smart').textContent = t('Считаю…');
+  LOG(t('отжиг'), t`старт ${s.S}S${s.P}P, потоков ${navigator.hardwareConcurrency || '?'}`);
   let best, threads = 1;
   try { const p = optimizeParallel(job); threads = pool.length; best = await p; }
   catch (e) {
-    LOG('отжиг', 'воркеры недоступны: ' + (e && (e.message || e)) + ' — считаю в один поток');
+    LOG(t('отжиг'), t('воркеры недоступны: ') + (e && (e.message || e)) + t(' — считаю в один поток'));
     stopPool(); if (run !== busy) return; threads = 1; best = await optimizeHere(job, run);
   }
   if (run !== busy) return;
@@ -10352,16 +10825,16 @@ $('smart').onclick = async () => {
   let ev2 = Geom.evaluate(cand, s.S, s.P, nb);
   if (!s.allowSplit && ev2.broken.length) {
     cand = prev; ev2 = Geom.evaluate(cand, s.S, s.P, nb);
-    say('Умная расстановка не нашла связной раскладки — включите «Разрывать группы» или смените форму.');
+    say(t('Умная расстановка не нашла связной раскладки — включите «Разрывать группы» или смените форму.'));
   }
   group = cand; manual = { sig: L.sig, group: group.slice() };
   ev = ev2; mesh = null;
-  $('smart').disabled = false; $('smart').textContent = 'Умная расстановка';
+  $('smart').disabled = false; $('smart').textContent = t('Умная расстановка');
   stats(); draw(); persist();
   const seriesMin = ev.links.length ? Math.min(...ev.links) : 0, seriesSum = ev.links.reduce((v, n) => v + n, 0);
   const parMax = s.S * s.P * (s.P - 1) / 2;
-  say(`Параллельные контакты: ${ev.parEdges}/${parMax} — в среднем ${fmt(2 * ev.parEdges / (s.S * s.P), 1)} из ${s.P - 1} соседей у банки. Серия: минимум ${seriesMin}, всего ${seriesSum}. Потоков: ${threads}, ${fmt((performance.now() - t) / 1000, 1)} с.`);
-  LOG('отжиг', `готово за ${fmt((performance.now() - t) / 1000, 1)} с, потоков ${threads}, параллель ${ev.parEdges}/${parMax}, серия ${seriesMin}/${seriesSum}`);
+  say(t`Параллельные контакты: ${ev.parEdges}/${parMax} — в среднем ${fmt(2 * ev.parEdges / (s.S * s.P), 1)} из ${s.P - 1} соседей у банки. Серия: минимум ${seriesMin}, всего ${seriesSum}. Потоков: ${threads}, ${fmt((performance.now() - t0) / 1000, 1)} с.`);
+  LOG(t('отжиг'), t`готово за ${fmt((performance.now() - t) / 1000, 1)} с, потоков ${threads}, параллель ${ev.parEdges}/${parMax}, серия ${seriesMin}/${seriesSum}`);
 };
 
 /* ---------- рулетка ---------- */
@@ -10394,13 +10867,13 @@ function measureSnap(mx, my) {
 function drawRuler() {
   const a = ruler[0], b = ruler[1] || hover;
   const dot = p => { ctx.beginPath(); ctx.arc(tf.X(p.x), tf.Y(p.y), 4, 0, 7); ctx.fillStyle = '#4ae0ff'; ctx.fill(); };
-  if (!a) { if (hover) { dot(hover); if (hover.kind) label(hover.kind, tf.X(hover.x), tf.Y(hover.y) - 16); } return; }
+  if (!a) { if (hover) { dot(hover); if (hover.kind) label(t(hover.kind), tf.X(hover.x), tf.Y(hover.y) - 16); } return; }
   dot(a); if (!b) return; dot(b);
   ctx.strokeStyle = '#4ae0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(tf.X(a.x), tf.Y(a.y)); ctx.lineTo(tf.X(b.x), tf.Y(b.y)); ctx.stroke();
   const d = Math.hypot(b.x - a.x, b.y - a.y), mxp = tf.X((a.x + b.x) / 2), myp = tf.Y((a.y + b.y) / 2);
-  label(`${fmt(d, 2)} мм`, mxp, myp - 20);
+  label(t`${fmt(d, 2)} мм`, mxp, myp - 20);
   label(`ΔX ${fmt(Math.abs(b.x - a.x), 1)} · ΔY ${fmt(Math.abs(b.y - a.y), 1)} · ${fmt(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, 1)}°`, mxp, myp);
-  if (a.kind === 'банка' && b.kind === 'банка' && d > 0) label(`между корпусами банок ${fmt(d - s.d, 2)} мм`, mxp, myp + 20);
+  if (a.kind === 'банка' && b.kind === 'банка' && d > 0) label(t`между корпусами банок ${fmt(d - s.d, 2)} мм`, mxp, myp + 20);
 }
 
 /* ---------- мышь ---------- */
@@ -10416,7 +10889,7 @@ cv.addEventListener('pointerdown', e => {
     if (leadTool && !e.shiftKey && e.button === 0 && view === '3d') {
       const p = pickPack3d(mx, my);
       drag = null;
-      if (!p) { say('Мимо сборки: кликните по банкам или плате.'); return; }
+      if (!p) { say(t('Мимо сборки: кликните по банкам или плате.')); return; }
       placeContact(p); return;
     }
     if (view === 'case' && !e.shiftKey && e.button === 0) {
@@ -10426,7 +10899,7 @@ cv.addEventListener('pointerdown', e => {
       } else {
         const hit = pick3d(mx, my);
         drag = null;
-        if (!hit) { say('Мимо корпуса: кликните по самой детали.'); return; }
+        if (!hit) { say(t('Мимо корпуса: кликните по самой детали.')); return; }
         if (caseTool === 'ear') { addEar(hit); return; }
         pickHit = hit; hoverHit = null; openPick(hit, mx, my);
         return;
@@ -10466,7 +10939,7 @@ cv.addEventListener('pointerdown', e => {
       const e2 = Geom.evaluate(group, s.S, s.P, nb);
       if (!s.allowSplit && e2.broken.some(k => !before.has(k))) {
         group[i] = old;
-        say('Группа разорвётся на несвязанные куски. Включите «Разрывать группы», если так нужно.');
+        say(t('Группа разорвётся на несвязанные куски. Включите «Разрывать группы», если так нужно.'));
         drag = null; return;
       }
       manual = { sig: L.sig, group: group.slice() };
@@ -10587,7 +11060,7 @@ for (const k in s) {
     if (k.startsWith('c_')) {
       if (k === 'c_explode' || k === 'c_section') scene = null;
       if (k === 'c_cuts' || k === 'c_ears') renderCuts();
-      else if (caseRes && view === 'case') say('Параметры изменились — нажмите «Построить корпус».');
+      else if (caseRes && view === 'case') say(t('Параметры изменились — нажмите «Построить корпус».'));
       persist(); draw(); return;
     }
     if (k === 'strip') { stats(); draw(); persist(); return; }
@@ -10661,7 +11134,7 @@ function orientGroups(g) {
 /* Минимизировать корпус: подгоняем контур под занятые банки + BMS,
    сохраняя форму (равномерный масштаб относительно центра контура). */
 function fitCase() {
-  if (!L || !group.length) { say('Сначала поставьте банки.'); return; }
+  if (!L || !group.length) { say(t('Сначала поставьте банки.')); return; }
   const need = s.S * s.P;
   const base = outline();
   const bb = Geom.bbox(base);
@@ -10733,7 +11206,7 @@ function fitCase() {
   }
   // уточняем между «не годится» и «годится»; после роста lo тоже известен
   for (let i = 0; i < 24 && hi - lo > 0.0004; i++) { const m = (lo + hi) / 2; if (okK(m)) hi = m; else lo = m; }
-  if (!okK(hi)) { applyK(1, 1); recompute(); say('Не удалось подогнать: BMS не помещается в контур, банок слишком много для этой формы или группы не собираются.'); return; }
+  if (!okK(hi)) { applyK(1, 1); recompute(); say(t('Не удалось подогнать: BMS не помещается в контур, банок слишком много для этой формы или группы не собираются.')); return; }
   // прямоугольник: после равномерного масштаба ужимаем ширину и высоту по отдельности.
   // Иначе тесная сторона (например, ровно 4 ряда банок по высоте) не даёт уменьшить
   // длину, хотя по ней остаются свободные места.
@@ -10771,15 +11244,15 @@ function fitCase() {
   manual = null;
   recompute();
   const nb2 = Geom.bbox(outline());
-  LOG('корпус', `подогнан до ${fmt(nb2.x1 - nb2.x0)}×${fmt(nb2.y1 - nb2.y0)} мм (${Math.round(kx * 100)}% × ${Math.round(ky * 100)}%)`);
-  say(`Корпус подогнан: ${fmt(nb2.x1 - nb2.x0)} × ${fmt(nb2.y1 - nb2.y0)} мм.`);
+  LOG(t('корпус'), t`подогнан до ${fmt(nb2.x1 - nb2.x0)}×${fmt(nb2.y1 - nb2.y0)} мм (${Math.round(kx * 100)}% × ${Math.round(ky * 100)}%)`);
+  say(t`Корпус подогнан: ${fmt(nb2.x1 - nb2.x0)} × ${fmt(nb2.y1 - nb2.y0)} мм.`);
 }
 async function buildCase() {
   if (caseBusy || !L) return;
   // раскладка могла ждать пересчёта по таймеру: строим по свежей
   if (timer) { clearTimeout(timer); timer = 0; recompute(); }
-  caseBusy = true; say('Строю корпус…');
-  LOG('корпус', 'старт построения');
+  caseBusy = true; say(t('Строю корпус…'));
+  LOG(t('корпус'), t('старт построения'));
   try {
     const M = await mfInit();
     await new Promise(r => setTimeout(r, 20));
@@ -10792,16 +11265,16 @@ async function buildCase() {
       bed: { on: s.c_bedOn, x: s.bx, y: s.by }, cuts: parseCuts(s.c_cuts), ears: parseEars(s.c_ears), cells,
       taper: s.c_taper, tilt: s.c_tilt, tiltAxis: s.c_tiltAxis, cutFit: s.c_cutFit, bms: caseBms(),
     });
-    if (depth > s.depth) caseRes.warnings.unshift(`Глубина корпуса автоматически увеличена с ${s.depth} до ${depth} мм: банки, бортики и BMS не помещались.`);
-    else if (dd && depth < dd.t) caseRes.warnings.unshift(`Глубина ${depth} мм меньше нужной ${Math.ceil(dd.t)} мм (банка + бортики + BMS): BMS торчит из корпуса.`);
+    if (depth > s.depth) caseRes.warnings.unshift(t`Глубина корпуса автоматически увеличена с ${s.depth} до ${depth} мм: банки, бортики и BMS не помещались.`);
+    else if (dd && depth < dd.t) caseRes.warnings.unshift(t`Глубина ${depth} мм меньше нужной ${Math.ceil(dd.t)} мм (банка + бортики + BMS): BMS торчит из корпуса.`);
     caseRes.depth = depth;
     caseRes.ms = Math.round(performance.now() - t0);
-    say(`Корпус готов за ${caseRes.ms} мс. Частей для печати: ${caseRes.print.length}. Вырезов: ${parseCuts(s.c_cuts).length}, ушек: ${parseEars(s.c_ears).length}.`);
-    LOG('корпус', `готов за ${caseRes.ms} мс, частей ${caseRes.print.length}`);
+    say(t`Корпус готов за ${caseRes.ms} мс. Частей для печати: ${caseRes.print.length}. Вырезов: ${parseCuts(s.c_cuts).length}, ушек: ${parseEars(s.c_ears).length}.`);
+    LOG(t('корпус'), t`готов за ${caseRes.ms} мс, частей ${caseRes.print.length}`);
   } catch (e) {
     caseRes = null;
-    LOG('корпус', 'ОШИБКА: ' + (e && (e.stack || e.message || e)));
-    say('Ошибка построения корпуса: ' + (e.message || e));
+    LOG(t('корпус'), t('ОШИБКА: ') + (e && (e.stack || e.message || e)));
+    say(t('Ошибка построения корпуса: ') + (e.message || e));
   }
   caseBusy = false; scene = null; hoverHit = null; stats(); draw();
 }
@@ -10917,11 +11390,11 @@ function drawWires3d(C, off) {
   for (const wr of ws.w) {
     ctx.strokeStyle = wr.i === ws.max.i ? '#ffd24a' : 'rgba(95,214,130,.9)';
     ctx.beginPath(); wr.path.forEach((p, k) => { const q = C.pr([p[0], p[1], p[2] + off]); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke();
-    const t = C.pr([wr.path[0][0], wr.path[0][1], wr.path[0][2] + off]);
-    ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(t[0], t[1], 2.4, 0, 7); ctx.fill();
+    const tp = C.pr([wr.path[0][0], wr.path[0][1], wr.path[0][2] + off]);
+    ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(tp[0], tp[1], 2.4, 0, 7); ctx.fill();
   }
-  const m = ws.max, t = C.pr([m.path[0][0], m.path[0][1], m.path[0][2] + off]);
-  badge3d(C, [m.path[0][0], m.path[0][1], m.path[0][2] + off], `B${m.i}: ${Math.round(m.total)} мм`, '#ffd24a', -14);
+  const m = ws.max;
+  badge3d(C, [m.path[0][0], m.path[0][1], m.path[0][2] + off], t`B${m.i}: ${Math.round(m.total)} мм`, '#ffd24a', -14);
 }
 function overlayLeads3d(w, h) {
   if (!scene) return;
@@ -10965,35 +11438,35 @@ function placeContact(p) {
   const key = LEAD_KEY[what], name = LEAD_INFO[key][0];
   const inside = Geom.inPoly({ x: p.x, y: p.y }, poly);
   setLead(key, p);
-  LOG('контакты', name + ' · ' + Math.round(p.x) + '×' + Math.round(p.y) + (inside ? '' : ' (вне контура)'));
+  LOG(t('контакты'), name + ' · ' + Math.round(p.x) + '×' + Math.round(p.y) + (inside ? '' : t(' (вне контура)')));
   leadTool = null;
   document.querySelectorAll('[data-lead]').forEach(b => b.classList.remove('on'));
   cv.style.cursor = '';
   persist(); recompute();
-  say(name + ' отмечен' + (s.bmsX != null ? ' и закреплён за платой BMS.' : '.'));
+  say(name + t(' отмечен') + (s.bmsX != null ? t(' и закреплён за платой BMS.') : '.'));
 }
 $('leadClear').onclick = () => {
   s.leadMinus = null; s.leadCm = null; s.leadBal = null; setLeadTool(null); persist(); recompute();
-  LOG('контакты', 'метки B−, C− и балансировки сняты'); say('Метки контактов сняты.');
+  LOG(t('контакты'), t('метки B−, C− и балансировки сняты')); say(t('Метки контактов сняты.'));
 };
 function closePick() { pickHit = null; hoverHit = null; $('pick').hidden = true; draw(); }
 function openPick(hit, mx, my) {
   pickHit = hit;
   $('pickTitle').textContent = hit.face === 'side'
-    ? `Сторона ${hit.edge} · ${Math.round(hit.u)} мм · h ${Math.round(hit.v)} мм`
-    : `${hit.face === 'top' ? 'Крышка' : 'Дно'} · ${Math.round(hit.x)} × ${Math.round(hit.y)}`;
+    ? t`Сторона ${hit.edge} · ${Math.round(hit.u)} мм · h ${Math.round(hit.v)} мм`
+    : `${hit.face === 'top' ? t('Крышка') : t('Дно')} · ${Math.round(hit.x)} × ${Math.round(hit.y)}`;
   const body = $('pickBody'); body.innerHTML = '';
   const btn = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; body.appendChild(b); return b; };
   if (caseTool === 'cut') {
     for (const [id, k] of Object.entries(CUT_KINDS))
       btn(k[0] + (k[1] === 'round' ? '' : ` · ${fmt(k[2])}×${fmt(k[3] || k[2])}`), () => addCut(hit, id));
   } else if (caseTool === 'bms') {
-    btn('B− здесь (минус сборки)', () => placeLead3d('leadMinus', hit));
-    btn('C− здесь', () => placeLead3d('leadCm', hit));
-    btn('Балансировочный разъём здесь', () => placeLead3d('leadBal', hit));
-    if (s.leadMinus || s.leadCm || s.leadBal) btn('Снять все метки', () => { s.leadMinus = null; s.leadCm = null; s.leadBal = null; closePick(); persist(); recompute(); say('Метки BMS сняты.'); });
-  } else btn('Ушко крепления здесь', () => addEar(hit));
-  btn('Отмена', closePick);
+    btn(t('B− здесь (минус сборки)'), () => placeLead3d('leadMinus', hit));
+    btn(t('C− здесь'), () => placeLead3d('leadCm', hit));
+    btn(t('Балансировочный разъём здесь'), () => placeLead3d('leadBal', hit));
+    if (s.leadMinus || s.leadCm || s.leadBal) btn(t('Снять все метки'), () => { s.leadMinus = null; s.leadCm = null; s.leadBal = null; closePick(); persist(); recompute(); say(t('Метки BMS сняты.')); });
+  } else btn(t('Ушко крепления здесь'), () => addEar(hit));
+  btn(t('Отмена'), closePick);
   $('pick').hidden = false;
   const r = $('wrap').getBoundingClientRect(), pw = $('pick').offsetWidth, ph = $('pick').offsetHeight;
   $('pick').style.left = Math.min(Math.max(6, mx + 8), Math.max(6, r.width - pw - 6)) + 'px';
@@ -11005,9 +11478,9 @@ function placeLead3d(key, hit) {
   setLead(key, { x: hit.p[0], y: hit.p[1], z: hit.p[2] - caseOff() });
   closePick(); persist(); recompute();
   const name = LEAD_INFO[key][0];
-  LOG('контакты', name + ' на корпусе · ' + hit.face + (hit.edge ? ' ' + hit.edge : '') + ' · ' + Math.round(hit.p[0]) + '×' + Math.round(hit.p[1]));
+  LOG(t('контакты'), name + t(' на корпусе · ') + hit.face + (hit.edge ? ' ' + hit.edge : '') + ' · ' + Math.round(hit.p[0]) + '×' + Math.round(hit.p[1]));
   const ws = key === 'leadBal' ? wireSummary() : null;
-  say(name + ' отмечен' + (s.bmsX != null ? ' и едет вместе с платой.' : '.') + (ws ? ` Самый длинный провод B${ws.max.i}: ${fmt(ws.max.total)} мм.` : ''));
+  say(name + t(' отмечен') + (s.bmsX != null ? t(' и едет вместе с платой.') : '.') + (ws ? t` Самый длинный провод B${ws.max.i}: ${fmt(ws.max.total)} мм.` : ''));
 }
 function addCut(hit, kind) {
   const line = hit.face === 'side' ? `side ${hit.edge} ${Math.round(hit.u)} ${Math.round(hit.v)} ${kind}`
@@ -11017,7 +11490,7 @@ function addCut(hit, kind) {
   closePick(); persist(); renderCuts(); buildCase();
 }
 function addEar(hit) {
-  if (hit.face !== 'side') { say('Ушко ставится на стенку, а не на крышку.'); closePick(); return; }
+  if (hit.face !== 'side') { say(t('Ушко ставится на стенку, а не на крышку.')); closePick(); return; }
   s.c_ears = (s.c_ears ? s.c_ears.replace(/\s+$/, '') + '\n' : '') + `${hit.edge} ${Math.round(hit.u)}`;
   $('c_ears').value = s.c_ears;
   closePick(); persist(); renderCuts(); buildCase();
@@ -11028,12 +11501,12 @@ function renderCuts() {
   const rows = [];
   cuts.forEach((c, i) => {
     const name = c.kind ? CUT_KINDS[c.kind][0] : `${c.shape === 'round' ? 'Ø' : ''}${fmt(c.w)}${c.shape === 'round' ? '' : '×' + fmt(c.h)}`;
-    const where = c.face === 'side' ? `С${c.edge} · ${fmt(c.u == null ? 0 : c.u)} мм · h ${fmt(c.v == null ? 0 : c.v)}`
-      : `${c.face === 'top' ? 'крышка' : 'дно'} · ${fmt(c.x)}×${fmt(c.y)}`;
-    rows.push(`<div><span>В${i + 1} ${name} — ${where}</span><button data-delcut="${c.line}">×</button></div>`);
+    const where = c.face === 'side' ? t`С${c.edge} · ${fmt(c.u == null ? 0 : c.u)} мм · h ${fmt(c.v == null ? 0 : c.v)}`
+      : `${c.face === 'top' ? t('крышка') : t('дно')} · ${fmt(c.x)}×${fmt(c.y)}`;
+    rows.push(t`<div><span>В${i + 1} ${name} — ${where}</span><button data-delcut="${c.line}">×</button></div>`);
   });
-  ears.forEach((e, i) => rows.push(`<div><span>У${i + 1} — сторона ${e.edge}${e.u != null ? ', ' + fmt(e.u) + ' мм' : ''}</span><button data-delear="${e.line}">×</button></div>`));
-  $('cutList').innerHTML = rows.join('') || '<div style="color:var(--dim)">Вырезов и ушек нет</div>';
+  ears.forEach((e, i) => rows.push(t`<div><span>У${i + 1} — сторона ${e.edge}${e.u != null ? ', ' + fmt(e.u) + t(' мм') : ''}</span><button data-delear="${e.line}">×</button></div>`));
+  $('cutList').innerHTML = rows.join('') || t('<div style="color:var(--dim)">Вырезов и ушек нет</div>');
   $('cutList').querySelectorAll('[data-delcut]').forEach(b => b.onclick = () => {
     const ls = s.c_cuts.split('\n'); ls.splice(+b.dataset.delcut, 1); s.c_cuts = ls.join('\n'); $('c_cuts').value = s.c_cuts;
     persist(); renderCuts(); if (caseRes) buildCase();
@@ -11049,7 +11522,7 @@ function selectLine(kind, line) {
   let start = 0;
   for (let i = 0; i < line && i < ls.length; i++) start += ls[i].length + 1;
   ta.focus(); ta.setSelectionRange(start, start + (ls[line] || '').length);
-  say(`Строка ${line + 1} в списке вырезов.`);
+  say(t`Строка ${line + 1} в списке вырезов.`);
 }
 /* попали ли в метку на корпусе */
 function hitMark(mx, my) {
@@ -11078,6 +11551,10 @@ function setCaseTool(t) {
 document.querySelectorAll('[data-casetool]').forEach(b => b.onclick = () => setCaseTool(b.dataset.casetool));
 /* сворачиваемые панели: левая, правая и окно размеров стороны; состояние помним */
 (function () {
+  const sel = $('lang'); sel.value = I18N.pref;
+  sel.onchange = () => { persist(); I18N.set(sel.value); location.reload(); };
+})();
+(function () {
   let ui = {}; try { ui = JSON.parse(localStorage.getItem('bbui') || '{}'); } catch (e) { }
   const save = () => { try { localStorage.setItem('bbui', JSON.stringify(ui)); } catch (e) { } };
   const apply = () => {
@@ -11102,10 +11579,10 @@ async function caseExport(ext) {
   if (!caseRes) await buildCase();
   if (!caseRes) return;
   const enc = new TextEncoder(), files = [];
-  say('Готовлю файлы…'); await new Promise(r => setTimeout(r, 20));
+  say(t('Готовлю файлы…')); await new Promise(r => setTimeout(r, 20));
   for (const p of caseRes.print) files.push([`${p.name}.${ext}`, ext === 'stl' ? window.Enclosure.stl(p.mesh) : enc.encode(window.Enclosure.step(p.mesh, p.name))]);
   download(base() + `_case_${ext}.zip`, zip(files));
-  say(`Файлов: ${files.length}. Крышка уже перевёрнута для печати (потолком вниз).` + (ext === 'step' ? ' STEP — плоские грани, замкнутое тело (мм).' : ''));
+  say(t`Файлов: ${files.length}. Крышка уже перевёрнута для печати (потолком вниз).` + (ext === 'step' ? t(' STEP — плоские грани, замкнутое тело (мм).') : ''));
 }
 $('cxs').onclick = () => caseExport('stl');
 $('cxp').onclick = () => caseExport('step');
@@ -11120,7 +11597,7 @@ function busBox(data) {
 }
 function busSVG() {
   const data = busData(), bb = busBox(data);
-  if (!bb) { say('Шин нет: в группах нет соседних банок.'); return; }
+  if (!bb) { say(t('Шин нет: в группах нет соседних банок.')); return; }
   const pad = 12, gap = 45, w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
   const W = w + 2 * pad, H = 2 * (h + 2 * pad) + gap, f = v => v.toFixed(2);
   const out = ['<?xml version="1.0" encoding="UTF-8"?>',
@@ -11140,15 +11617,15 @@ function busSVG() {
     });
     out.push(`<g fill="none" stroke="#000000" stroke-width="0.2" stroke-linejoin="round"><path d="${paths.join(' ')}" fill-rule="evenodd"/></g>`);
     out.push(`<g id="labels" fill="#1a5fb4" stroke="none">${tags.join('')}</g>`);
-    out.push(`<text x="${pad}" y="${f(oy - 4)}" font-family="sans-serif" font-size="4">${d.bottom ? 'Нижняя сторона' : 'Верхняя сторона'}, ширина шины ${s.busW} мм</text>`);
+    out.push(t`<text x="${pad}" y="${f(oy - 4)}" font-family="sans-serif" font-size="4">${d.bottom ? t('Нижняя сторона') : t('Верхняя сторона')}, ширина шины ${s.busW} мм</text>`);
   });
   out.push('</svg>');
   download(base() + '_shiny.svg', out.join('\n'), 'image/svg+xml');
-  say(`SVG шин: ${data.reduce((t, d) => t + d.pieces.length, 0)} островков. Масштаб 1:1, мм.`);
+  say(t`SVG шин: ${data.reduce((t, d) => t + d.pieces.length, 0)} островков. Масштаб 1:1, мм.`);
 }
 function busDXF() {
   const data = busData(), bb = busBox(data);
-  if (!bb) { say('Шин нет: в группах нет соседних банок.'); return; }
+  if (!bb) { say(t('Шин нет: в группах нет соседних банок.')); return; }
   const pad = 12, gap = 45, w = bb.x1 - bb.x0, h = bb.y1 - bb.y0;
   const out = ['0', 'SECTION', '2', 'ENTITIES'];
   data.forEach((d, k) => {
@@ -11168,9 +11645,9 @@ function busDXF() {
   });
   out.push('0', 'ENDSEC', '0', 'EOF');
   download(base() + '_shiny.dxf', out.join('\n'), 'application/dxf');
-  say(`DXF шин: ${data.reduce((t, d) => t + d.pieces.length, 0)} островков. Слои TOP и BOTTOM, мм.`);
+  say(t`DXF шин: ${data.reduce((t, d) => t + d.pieces.length, 0)} островков. Слои TOP и BOTTOM, мм.`);
 }
-const busLabel = (d, n) => `Гр. ${d.groups[n].join('+')}`;
+const busLabel = (d, n) => t`Гр. ${d.groups[n].join('+')}`;
 /* PDF шин: островки раскладываются на листы A4 целиком, а не режутся по границам листов.
    Каждый островок поворачивается так, чтобы описанный прямоугольник был минимальным, затем
    прямоугольники плотно укладываются на листы (MaxRects, ещё и с поворотом на 90°); верх и
@@ -11192,9 +11669,9 @@ function busPDF() {
       const area = (x1 - x0) * (y1 - y0);
       if (!best || area < best.area - 1e-6) best = { deg, c, sn, x0, y0, x1, y1, area };
     }
-    items.push({ bottom: d.bottom, p, label: `${busLabel(d, n)} (${d.bottom ? 'низ' : 'верх'})`, r: best, w: best.x1 - best.x0, h: best.y1 - best.y0 });
+    items.push({ bottom: d.bottom, p, label: `${busLabel(d, n)} (${d.bottom ? t('низ') : t('верх')})`, r: best, w: best.x1 - best.x0, h: best.y1 - best.y0 });
   });
-  if (!items.length) { say('Шин нет: в группах нет соседних банок.'); return; }
+  if (!items.length) { say(t('Шин нет: в группах нет соседних банок.')); return; }
 
   // MaxRects: свободные прямоугольники, выбор по наименьшему остатку по короткой стороне
   const pack = order => {
@@ -11264,13 +11741,13 @@ function busPDF() {
     else for (const pl of sh.placed) drawIt(pl.it, FX + pl.x, FY + pl.y + LH, pl.rot);
     q.g.restore();
     q.g.strokeStyle = '#999'; q.g.setLineDash([8, 8]); q.g.strokeRect(FX * K, FY * K, PW * K, PH * K); q.g.setLineDash([]);
-    q.text(`Медные шины 1:1, лист ${n + 1} из ${sheets.length}. Ширина ${s.busW} мм. Островки повёрнуты для экономии места.` + (sh.big ? ` Крупный островок: часть ${sh.i + 1}×${sh.j + 1} из ${sh.nx}×${sh.ny}.` : ''), 10, 8, 3.2);
+    q.text(t`Медные шины 1:1, лист ${n + 1} из ${sheets.length}. Ширина ${s.busW} мм. Островки повёрнуты для экономии места.` + (sh.big ? t` Крупный островок: часть ${sh.i + 1}×${sh.j + 1} из ${sh.nx}×${sh.ny}.` : ''), 10, 8, 3.2);
     q.g.fillStyle = '#000'; q.g.fillRect(10 * K, 12 * K, 100 * K, .5 * K); q.g.fillRect(10 * K, 10 * K, .5 * K, 4 * K); q.g.fillRect(110 * K, 10 * K, .5 * K, 4 * K);
-    q.text('контрольный отрезок 100 мм', 114, 13.5, 3);
+    q.text(t('контрольный отрезок 100 мм'), 114, 13.5, 3);
     pages.push(q.c);
   });
   download(base() + '_shiny.pdf', pdf(pages));
-  say(`PDF шин готов, листов: ${pages.length}, островков: ${items.length}. Каждый островок целиком на листе и подписан группами. Печатать в масштабе 100%.`);
+  say(t`PDF шин готов, листов: ${pages.length}, островков: ${items.length}. Каждый островок целиком на листе и подписан группами. Печатать в масштабе 100%.`);
 }
 $('busSvg').onclick = busSVG;
 $('busDxf').onclick = busDXF;
@@ -11282,13 +11759,13 @@ function download(name, data, type = 'application/octet-stream') {
   a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  LOG('файл', `скачивается ${name} (${data && data.size != null ? data.size : data && data.length} б)`);
+  LOG(t('файл'), t`скачивается ${name} (${data && data.size != null ? data.size : data && data.length} б)`);
 }
 const base = () => `${s.S}S${s.P}P_${s.preset === 'custom' ? s.d : s.preset}`;
 const say = t => $('msg').textContent = t;
-function ready() { if (!holderCells().length) { say('Нет ни одной банки в сборке.'); return false; } return true; }
-$('xb').onclick = () => { if (!ready()) return; const M = getMesh(); download(base() + '_holder_bottom.stl', Geom.stl(M.tri)); say(M.parts > 1 ? `Внимание: холдер состоит из ${M.parts} несвязанных кусков.` : 'STL готов.'); };
-$('xt').onclick = () => { if (!ready()) return; download(base() + '_holder_top.stl', Geom.stl(getMesh().tri, true)); say('STL готов. Печатайте бортиком вниз, при сборке переверните.'); };
+function ready() { if (!holderCells().length) { say(t('Нет ни одной банки в сборке.')); return false; } return true; }
+$('xb').onclick = () => { if (!ready()) return; const M = getMesh(); download(base() + '_holder_bottom.stl', Geom.stl(M.tri)); say(M.parts > 1 ? t`Внимание: холдер состоит из ${M.parts} несвязанных кусков.` : t('STL готов.')); };
+$('xt').onclick = () => { if (!ready()) return; download(base() + '_holder_top.stl', Geom.stl(getMesh().tri, true)); say(t('STL готов. Печатайте бортиком вниз, при сборке переверните.')); };
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 function zip(files) {
   const enc = new TextEncoder(), out = [], dir = []; let off = 0;
@@ -11314,7 +11791,7 @@ $('xz').onclick = () => {
     files.push([`bottom_part${i + 1}.stl`, Geom.stl(M.tri)], [`top_part${i + 1}.stl`, Geom.stl(M.tri, true)]);
   });
   download(base() + '_holder_parts.zip', zip(files));
-  say(`Частей: ${parts.length}.` + (over ? ' Некоторые всё ещё больше стола — проверьте в слайсере.' : ' Стыки склеиваются: общая стенка поделена пополам.'));
+  say(t`Частей: ${parts.length}.` + (over ? t(' Некоторые всё ещё больше стола — проверьте в слайсере.') : t(' Стыки склеиваются: общая стенка поделена пополам.')));
 };
 
 /* PDF из картинок страниц A4 (так без проблем с кириллицей) */
@@ -11353,7 +11830,7 @@ $('xp').onclick = () => {
   if (!ready()) return;
   const pages = [];
   let p = page();
-  p.text(`Батарея ${s.S}S${s.P}P`, 10, 15, 7, true);
+  p.text(t`Батарея ${s.S}S${s.P}P`, 10, 15, 7, true);
   const rows = [...$('stats').rows].map(r => r.cells[0].textContent + ': ' + r.cells[1].textContent);
   rows.forEach((t, i) => p.text(t, 10, 25 + i * 6));
   let y = 25 + rows.length * 6 + 3;
@@ -11365,17 +11842,17 @@ $('xp').onclick = () => {
   if (y < 190) drawBox(p, y, 285 - y, 'top');
   pages.push(p.c);
   p = page();
-  p.text('Верхняя сторона: лента и полярность', 10, 12, 5, true); drawBox(p, 15, 130, 'top');
-  p.text('Нижняя сторона (вид снизу)', 10, 155, 5, true); drawBox(p, 158, 130, 'bot');
+  p.text(t('Верхняя сторона: лента и полярность'), 10, 12, 5, true); drawBox(p, 15, 130, 'top');
+  p.text(t('Нижняя сторона (вид снизу)'), 10, 155, 5, true); drawBox(p, 158, 130, 'bot');
   pages.push(p.c);
   p = page();
-  p.text('Порядок соединения и балансировочные провода', 10, 15, 5, true);
+  p.text(t('Порядок соединения и балансировочные провода'), 10, 15, 5, true);
   const wsum = wireSummary(), wl = {}; if (wsum) wsum.w.forEach(x => wl[x.i] = x.total);
-  if (wsum) p.text(`Длины с запасом ${fmt(+s.balSlack || 0)} мм; самый длинный B${wsum.max.i} — ${fmt(wsum.max.total)} мм, всего ${fmt(wsum.sum / 1000, 2)} м`, 10, 21, 3.4, true);
+  if (wsum) p.text(t`Длины с запасом ${fmt(+s.balSlack || 0)} мм; самый длинный B${wsum.max.i} — ${fmt(wsum.max.total)} мм, всего ${fmt(wsum.sum / 1000, 2)} м`, 10, 21, 3.4, true);
   for (let i = 0; i <= s.S && i < 80; i++) {
-    const where = i === 0 ? 'B0 (B−): минус группы 1, сверху' : i === s.S ? `B${i} (B+): плюс группы ${i}, ${i % 2 ? 'снизу' : 'сверху'}`
-      : `B${i}: стык групп ${i} и ${i + 1}, ${i % 2 ? 'снизу' : 'сверху'}, ≈${fmt(i * s.vnom, 1)} В от B0`;
-    p.text(where + (wl[i] != null ? ` — провод ${fmt(wl[i])} мм` : ''), 10 + (i > 40 ? 100 : 0), 27 + (i % 41) * 6, 3.4);
+    const where = i === 0 ? t('B0 (B−): минус группы 1, сверху') : i === s.S ? t`B${i} (B+): плюс группы ${i}, ${i % 2 ? t('снизу') : t('сверху')}`
+      : t`B${i}: стык групп ${i} и ${i + 1}, ${i % 2 ? t('снизу') : t('сверху')}, ≈${fmt(i * s.vnom, 1)} В от B0`;
+    p.text(where + (wl[i] != null ? t` — провод ${fmt(wl[i])} мм` : ''), 10 + (i > 40 ? 100 : 0), 27 + (i % 41) * 6, 3.4);
   }
   pages.push(p.c);
   // шаблон 1:1
@@ -11386,40 +11863,40 @@ $('xp').onclick = () => {
     const T = { k: K, X: x => (10 + 1 + x - bb.x0 - i * W) * K, Y: y => (18 + 1 + bb.y1 - y - j * H) * K };
     q.g.save(); q.g.beginPath(); q.g.rect(10 * K, 18 * K, W * K, H * K); q.g.clip(); drawPack(q.g, T, 'top', { light: true, template: true }); q.g.restore();
     q.g.strokeStyle = '#999'; q.g.setLineDash([8, 8]); q.g.strokeRect(10 * K, 18 * K, W * K, H * K); q.g.setLineDash([]);
-    q.text(`Шаблон 1:1, лист ${i + 1}×${j + 1} из ${nx}×${ny}. Печатать в масштабе 100%.`, 10, 8, 3.5);
+    q.text(t`Шаблон 1:1, лист ${i + 1}×${j + 1} из ${nx}×${ny}. Печатать в масштабе 100%.`, 10, 8, 3.5);
     q.g.fillStyle = '#000'; q.g.fillRect(10 * K, 12 * K, 100 * K, .5 * K); q.g.fillRect(10 * K, 10 * K, .5 * K, 4 * K); q.g.fillRect(110 * K, 10 * K, .5 * K, 4 * K);
-    q.text('контрольный отрезок 100 мм', 114, 13.5, 3);
+    q.text(t('контрольный отрезок 100 мм'), 114, 13.5, 3);
     pages.push(q.c);
   }
   download(base() + '.pdf', pdf(pages));
-  say(`PDF готов, страниц: ${pages.length}.`);
+  say(t`PDF готов, страниц: ${pages.length}.`);
 };
 $('save').onclick = () => download(base() + '.json', JSON.stringify({ s, manual }, null, 1), 'application/json');
 $('open').onclick = () => $('file').click();
 $('file').onchange = async e => {
-  try { const j = JSON.parse(await e.target.files[0].text()); const n = { ...DEF }; for (const k in DEF) if (k in j.s && (DEF[k] === null || typeof j.s[k] === typeof DEF[k])) n[k] = j.s[k]; if (!Array.isArray(n.cons)) n.cons = []; n.cons = n.cons.filter(c => c && ['h', 'v', 'len', 'ang', 'rel'].includes(c.t) && Number.isInteger(c.e)).map(c => ({ t: c.t, e: c.e, ...(c.f !== undefined ? { f: +c.f } : {}), ...(c.val !== undefined ? { val: +c.val } : {}) })); Object.assign(s, n); manual = j.manual || null; recompute(); say('Проект открыт.'); }
-  catch (err) { say('Не удалось прочитать файл проекта.'); }
+  try { const j = JSON.parse(await e.target.files[0].text()); const n = { ...DEF }; for (const k in DEF) if (k in j.s && (DEF[k] === null || typeof j.s[k] === typeof DEF[k])) n[k] = j.s[k]; if (!Array.isArray(n.cons)) n.cons = []; n.cons = n.cons.filter(c => c && ['h', 'v', 'len', 'ang', 'rel'].includes(c.t) && Number.isInteger(c.e)).map(c => ({ t: c.t, e: c.e, ...(c.f !== undefined ? { f: +c.f } : {}), ...(c.val !== undefined ? { val: +c.val } : {}) })); Object.assign(s, n); manual = j.manual || null; recompute(); say(t('Проект открыт.')); }
+  catch (err) { say(t('Не удалось прочитать файл проекта.')); }
   e.target.value = '';
 };
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe($('wrap'));
 else addEventListener('resize', () => draw());
 /* крюк для отладки из консоли и автотестов */
 window.__bb = { leadW, setLead, s, rot, cam, setView, setCaseTool, rebuild: buildCase, pick: pick3d, render: paint, get tf() { return tf; }, get L() { return L; }, get group() { return group; }, get nb() { return nb; }, get case() { return caseRes; }, get scene() { return scene; } };
-$('diag').onclick = () => { LOG('журнал', 'открыт вручную'); window.DIAG ? window.DIAG.show('Журнал приложения') : say('Журнал недоступен.'); };
+$('diag').onclick = () => { LOG(t('журнал'), t('открыт вручную')); window.DIAG ? window.DIAG.show(t('Журнал приложения')) : say(t('Журнал недоступен.')); };
 $('bmsToMinus').onclick = () => {
-  if (!bmsOn()) { say('BMS не учитывается.'); return; }
+  if (!bmsOn()) { say(t('BMS не учитывается.')); return; }
   bmsManual = false; bmsPlacedFor = null; recompute();
   const l = leadToBms() ? leadLengths() : null;
-  say(l ? `Плата поставлена к минусу: B− ${fmt(l.minus)} мм, B+ ${fmt(l.plus)} мм.` : 'Не нашёл, где поставить плату внутри контура.');
+  say(l ? t`Плата поставлена к минусу: B− ${fmt(l.minus)} мм, B+ ${fmt(l.plus)} мм.` : t('Не нашёл, где поставить плату внутри контура.'));
 };
 try {
   renderCuts();
   recompute();
   window.APP_READY = true;
-  LOG('старт', 'интерфейс готов');
+  LOG(t('старт'), t('интерфейс готов'));
 } catch (e) {
-  LOG('старт', 'ОШИБКА: ' + (e && (e.stack || e.message || e)));
-  if (window.DIAG) window.DIAG.fail('Ошибка запуска: ' + (e && e.message));
+  LOG(t('старт'), t('ОШИБКА: ') + (e && (e.stack || e.message || e)));
+  if (window.DIAG) window.DIAG.fail(t('Ошибка запуска: ') + (e && e.message));
 }
 })();
 </script>
