@@ -15,6 +15,7 @@ body>aside:not(.r){grid-column:1}body>main{grid-column:2}body>aside.r{grid-colum
 body.noL>aside:not(.r),body.noR>aside.r{display:none}
 #langBox{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px}#langBox select{width:auto;padding:2px 4px}
 #tgL,#tgR{min-width:34px}#tgR{margin-left:auto}#tgL.off,#tgR.off{opacity:.55}
+#simOut table{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0}#simOut td,#simOut th{padding:2px 5px;border-bottom:1px solid var(--line);text-align:right}#simOut th{color:var(--dim);font-weight:600}#simOut td:first-child,#simOut th:first-child{text-align:left}#simOut .best{background:#1f4a2c}#simOut .hot{color:#ff9a5c}#simOut .sc{max-height:260px;overflow:auto}#simOut h4{margin:8px 0 2px}#simLegend{height:10px;border-radius:3px;margin:4px 0 0}#simLegT{display:flex;justify-content:space-between;color:var(--dim);font-size:11px}
 #dimTitle{cursor:pointer;user-select:none}#dimTitle::after{content:' ▾';color:var(--dim)}
 #dim.min #dimTitle::after{content:' ▸'}#dim.min>*:not(#dimTitle){display:none!important}
 details{border-bottom:1px solid var(--line);padding:4px 0}
@@ -259,6 +260,25 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <label>Показывать шины на виде<input type="checkbox" id="busShow"></label>
 <div class="btns"><button id="busPdf">Шины: PDF 1:1</button><button id="busSvg">Шины: SVG</button><button id="busDxf">Шины: DXF</button></div>
 </details>
+<details open id="simPanel"><summary>Нагрузочный тест и нагрев</summary>
+<div style="color:var(--dim);font-size:12px">Расчёт ленты и шин под током: потери в ленте, в сварных точках и в банках, падение напряжения, нагрев. Можно сравнить материалы, толщину и ширину.</div>
+<label>Ток теста, А<input type="number" id="sim_I" step="1" min="1"></label>
+<label>Материал<select id="sim_mat"><option value="Cu">медь</option><option value="Ni">никель</option><option value="NPS">никелированная сталь</option><option value="SS">нержавейка</option><option value="Ni+Cu">никель + медь</option><option value="SS+Cu">нержавейка + медь</option><option value="NPS+Cu">никелированная сталь + медь</option></select></label>
+<label>Толщина ленты, мм<input type="number" id="sim_t" step="0.05" min="0.03"></label>
+<label>Толщина медного слоя, мм<input type="number" id="sim_tcu" step="0.05" min="0.03"></label>
+<label>Внутр. сопротивление банки, мОм<input type="number" id="sim_rint" step="1" min="0.1"></label>
+<label>Сварка банки с лентой (на сторону), мОм<input type="number" id="sim_rw" step="0.05" min="0.01"></label>
+<label>Теплоотдача, Вт/(м²·К)<input type="number" id="sim_hc" step="1" min="0"></label>
+<label>Тепловая связь с банкой, Вт/К<input type="number" id="sim_gcell" step="0.05" min="0"></label>
+<label>Банки теплее воздуха на, °C<input type="number" id="sim_dtc" step="1" min="0"></label>
+<label>Шаг сетки, мм<input type="number" id="sim_pitch" step="0.1" min="0.5"></label>
+<label>Показывать на виде<select id="sim_ov"><option value="none">ничего</option><option value="loss">потери (плотность)</option><option value="temp">нагрев</option></select></label>
+<div class="btns"><button id="simRun">Запустить тест</button></div>
+<label>Толщины для сравнения, мм<input type="text" id="sim_ct" style="width:130px"></label>
+<label>Ширины для сравнения, мм<input type="text" id="sim_cw" style="width:130px"></label>
+<div class="btns"><button id="simCmpT">Сравнить: материалы × толщины</button><button id="simCmpW">Сравнить: материалы × ширины</button><button id="simStop" hidden>Остановить</button></div>
+<div id="simProg" style="color:var(--dim);font-size:12px"></div>
+</details>
 <details open id="casePanel"><summary>Корпус (3D-печать)</summary>
 <div style="color:var(--dim);font-size:12px">Оболочка строится по контуру из раздела «Корпус (внутри)». Нажмите «Построить корпус» и откройте вид «Корпус»: клик по стенке ставит вырез или ушко.</div>
 <label>Профиль<select id="c_profile"><option value="straight">прямой</option><option value="hailong">Hailong, скошенный</option><option value="frame">рамный</option></select></label>
@@ -333,6 +353,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 
 <aside class="r">
 <div id="warn"></div>
+<div id="simOut"></div>
 <table id="stats"></table>
 <div class="btns">
 <button id="xb">STL: нижний холдер</button>
@@ -351,6 +372,7 @@ table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px sol
 <script id="s-i18n">/*I18N*/</script>
 <script id="s-libs">/*LIBS*/</script>
 <script id="s-geom">/*GEOM*/</script>
+<script id="s-sim">/*SIM*/</script>
 <script>/*GL*/</script>
 <script>/*CASE*/</script>
 <script type="text/plain" id="s-mani">/*MANIFOLD*/</script>

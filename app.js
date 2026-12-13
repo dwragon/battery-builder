@@ -7,7 +7,8 @@ const DEF = { preset: '21700', d: 21.2, len: 70.5, S: 20, P: 4, ah: 5, imax: 15,
   c_profile: 'hailong', c_taper: 1.4, c_tilt: 22, c_tiltAxis: 'x', c_cutFit: 0.3, c_marks: true,
   c_wall: 2.4, c_floorT: 2.4, c_lidT: 2.4, c_corner: 10, c_fillet: 2.4, c_inflate: 0, c_split: 0.82, c_joint: 'lap', c_lip: 6, c_jClr: 0.2, c_screws: true, c_screwD: 3, c_boss: 8, c_screwStep: 0, c_bedOn: true, c_jLap: 8, c_autoDepth: true, c_explode: false, c_section: false, c_cuts: '', c_ears: '',
   bmsPos: 'top', bl: 150, bw: 70, bt: 15, bang: 0, bmsX: null, bmsY: null, bmsNeg: 'left', leadMinus: null, leadCm: null, leadBal: null, balSlack: 25, balWires: true, bmsIns: 1.5, bmsStand: 5, c_bmsMount: true, contactsToBms: false, stripT: 0.3, strip: 'all',
-  busW: 8, busPad: 10, busHole: 0, busShow: false, cons: [] };
+  busW: 8, busPad: 10, busHole: 0, busShow: false,
+  sim_I: 50, sim_mat: 'Ni', sim_t: 0.15, sim_tcu: 0.15, sim_rint: 15, sim_rw: 0.3, sim_hc: 15, sim_gcell: 0.15, sim_dtc: 0, sim_pitch: 1, sim_ov: 'none', sim_ct: '0.1 0.15 0.2 0.3', sim_cw: '6 8 10 12', cons: [] };
 let s = { ...DEF }, manual = null;
 try { const j = JSON.parse(localStorage.getItem('bpack')); if (j) { s = { ...DEF, ...j.s }; manual = j.manual || null; } } catch (e) {}
 let view = 'top', tool = 'move', poly = [], keep = null, L = null, group = [], nb = [], ev = null, drawPts = [], mesh = null;
@@ -540,6 +541,7 @@ function drawPack(c, T, face, opt = {}) {
       }
     });
     if (s.busShow) drawBuses(c, X, Y, bottom, opt);
+    if (!opt.light) drawSimOverlay(c, X, Y, bottom);
     if (leadToBms()) drawLeads(c, X, Y);
     for (const k in LEAD_INFO) { const w = leadW(k); if (w) contactBadge(X, Y, w, LEAD_INFO[k][0], LEAD_INFO[k][2]); }
   }
@@ -1094,10 +1096,183 @@ for (const k in s) {
       else if (caseRes && view === 'case') say(t('Параметры изменились — нажмите «Построить корпус».'));
       persist(); draw(); return;
     }
+    if (k.startsWith('sim_')) { if (k === 'sim_ov') simRender(); persist(); draw(); return; }
     if (k === 'strip') { stats(); draw(); persist(); return; }
     later();
   });
 }
+
+/* ---------- нагрузочный тест ---------- */
+const SIMMATS = ['Cu', 'Ni', 'NPS', 'SS', 'Ni+Cu', 'SS+Cu', 'NPS+Cu'];
+const simName = m => ({ Cu: t('медь'), Ni: t('никель'), NPS: t('никелир. сталь'), SS: t('нержавейка'), 'Ni+Cu': t('никель + медь'), 'SS+Cu': t('нерж. + медь'), 'NPS+Cu': t('никелир. сталь + медь') })[m] || m;
+let simRes = null, simCmp = null, simWk = [], simStopped = false, simRunning = false;
+const simGeoKey = () => L ? [s.busW, s.busPad, s.busHole, s.strip, L.sig, group.join('')].join('|') : '';
+const simStop = () => { simStopped = true; simWk.forEach(w => w.terminate()); simWk = []; };
+const simWorkerCode = () => 'var window=self;\n' + $('s-sim').textContent + `
+onmessage=function(e){var m=e.data;try{var mod=Sim.build(m.data,m.cells,m.group,m.S,m.o);
+if(!mod){postMessage({id:m.id,err:'empty'});return}
+m.runs.forEach(function(r){var res=Sim.solve(mod,r.par);var o={id:m.id,key:r.key,sum:Sim.summary(mod,res)};
+if(m.full)o.fields=Sim.fields(mod,res);postMessage(o)});postMessage({id:m.id,done:1})}catch(x){postMessage({id:m.id,err:String(x&&x.message||x)})}};`;
+/* задания выполняются пулом воркеров; onRes вызывается на каждый готовый расчёт */
+function simJobs(jobs, onRes) {
+  const url = URL.createObjectURL(new Blob([simWorkerCode()], { type: 'text/javascript' }));
+  const nw = Math.max(1, Math.min(4, jobs.length, (navigator.hardwareConcurrency || 4) - 1));
+  simStopped = false;
+  return new Promise((ok, fail) => {
+    let next = 0, left = jobs.length, failed = false;
+    const feed = w => {
+      if (simStopped || failed) return;
+      if (next >= jobs.length) { w.terminate(); return; }
+      const id = next++; w.postMessage({ id, ...jobs[id] });
+    };
+    const fin = () => { URL.revokeObjectURL(url); simWk.forEach(w => w.terminate()); simWk = []; };
+    simWk = Array.from({ length: nw }, () => {
+      const w = new Worker(url);
+      w.onmessage = e => {
+        const r = e.data;
+        if (r.err) { failed = true; fin(); fail(new Error(r.err)); return; }
+        if (r.done) { if (--left === 0) { fin(); ok(); } else feed(w); return; }
+        onRes(r, jobs[r.id]);
+      };
+      w.onerror = e => { failed = true; fin(); fail(new Error(e.message || 'worker')); };
+      return w;
+    });
+    simWk.forEach(feed);
+  });
+}
+const simPar = (mat, tt, tcu) => ({ I: s.sim_I, sheet: Sim.sheet(mat, tt, tcu), Rint: s.sim_rint * 1e-3, Rw: s.sim_rw * 1e-3, hc: s.sim_hc, gcell: s.sim_gcell, dTcell: s.sim_dtc });
+function simBase(pitch) {
+  const pads = leadToBms() ? bmsPads() : null;
+  const o = { pitch, cellD: s.d };
+  if (pads) { o.termMinus = pads.minus; o.termPlus = pads.plus; }
+  return { cells: L.cells.map(c => ({ x: c.x, y: c.y })), group: group.slice(), S: s.S, o };
+}
+const simList = str => String(str).split(/[\s,;]+/).map(Number).filter(v => v > 0 && isFinite(v)).slice(0, 8);
+function simBegin(on) {
+  simRunning = on;
+  ['simRun', 'simCmpT', 'simCmpW'].forEach(i => $(i).disabled = on); $('simStop').hidden = !on;
+}
+async function simRun() {
+  if (simRunning || !L || !group.length) return;
+  simBegin(true); $('simProg').textContent = t('Считаю…');
+  const t0 = performance.now();
+  try {
+    const job = { ...simBase(s.sim_pitch), data: busData(), full: true, runs: [{ key: 'main', par: simPar(s.sim_mat, s.sim_t, s.sim_tcu) }] };
+    let got = null;
+    await simJobs([job], r => { got = r; });
+    if (got) {
+      simRes = { key: simGeoKey(), sum: got.sum, fields: got.fields, mat: s.sim_mat, t: s.sim_t, tcu: s.sim_tcu, w: s.busW, img: {} };
+      $('simProg').textContent = t`Готово за ${fmt((performance.now() - t0) / 1000, 1)} с`;
+      if (s.sim_ov === 'none') { s.sim_ov = 'loss'; syncInputs(); persist(); }
+    }
+  } catch (e) { if (!simStopped) $('simProg').textContent = t('Ошибка расчёта: ') + e.message; }
+  simBegin(false); simRender(); draw();
+}
+async function simCompare(kind) {
+  if (simRunning || !L || !group.length) return;
+  const vals = simList(kind === 't' ? s.sim_ct : s.sim_cw);
+  if (!vals.length) { $('simProg').textContent = t('Введите значения через пробел.'); return; }
+  simBegin(true);
+  const pitch = Math.max(1.2, s.sim_pitch), base = simBase(pitch);
+  const jobs = [];
+  if (kind === 't') {
+    const runs = [];
+    for (const m of SIMMATS) for (const v of vals) runs.push({ key: m + '|' + v, par: simPar(m, v, s.sim_tcu) });
+    const data = busData(), per = Math.ceil(runs.length / 4);
+    for (let i = 0; i < runs.length; i += per) jobs.push({ ...base, data, runs: runs.slice(i, i + per) });
+  } else {
+    for (const w of vals) {
+      const data = w === s.busW ? busData() : Geom.stripShapes(L.cells, nb, group, { width: w, pad: s.busPad, hole: s.busHole, mode: s.strip });
+      jobs.push({ ...base, data, runs: SIMMATS.map(m => ({ key: m + '|' + w, par: simPar(m, s.sim_t, s.sim_tcu) })) });
+    }
+  }
+  const total = jobs.reduce((a, j) => a + j.runs.length, 0);
+  const cmp = { kind, vals, cells: {}, I: s.sim_I, t: s.sim_t, tcu: s.sim_tcu, w: s.busW, pitch }; let n = 0;
+  const t0 = performance.now();
+  try {
+    await simJobs(jobs, r => { cmp.cells[r.key] = r.sum; n++; $('simProg').textContent = t`Расчёт: ${n} из ${total}`; });
+    simCmp = cmp;
+    $('simProg').textContent = t`Готово за ${fmt((performance.now() - t0) / 1000, 1)} с`;
+  } catch (e) { if (!simStopped) $('simProg').textContent = t('Ошибка расчёта: ') + e.message; }
+  simBegin(false); simRender();
+}
+function simRender() {
+  const box = $('simOut'); let h = '';
+  if (simRes) {
+    const r = simRes.sum, stale = simRes.key !== simGeoKey();
+    const ptot = r.Pplate + r.Pweld;
+    h += `<h4>${t('Нагрузочный тест')}: ${simName(simRes.mat)}, ${fmt(simRes.t, 2)} ${t('мм')}${simRes.mat.includes('+') ? ' + ' + fmt(simRes.tcu, 2) + ' ' + t('мм Cu') : ''}, ${fmt(r.I, 0)} ${t('А')}</h4>`;
+    if (stale) h += `<div style="color:#ff9a5c">${t('Раскладка или шины изменились — результат устарел, запустите тест снова.')}</div>`;
+    const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+    h += '<table>' + row(t('Потери в ленте'), fmt(r.Pplate, 2) + ' ' + t('Вт')) + row(t('Потери в сварке'), fmt(r.Pweld, 2) + ' ' + t('Вт')) +
+      row(t('Нагрев самих банок (I²R)'), fmt(r.Pcell, 1) + ' ' + t('Вт')) +
+      row(t('Падение на ленте и сварке'), fmt(ptot / r.I * 1000, 0) + ' ' + t('мВ')) +
+      row(t('Сопротивление сборки'), fmt(r.Rtot * 1000, 1) + ' ' + t('мОм')) +
+      row(t('Ток банки: мин / средний / макс'), fmt(r.curMin, 1) + ' / ' + fmt(r.curAvg, 1) + ' / ' + fmt(r.curMax, 1) + ' ' + t('А')) +
+      row(t('Макс. нагрев ленты над средой'), fmt(r.Tmax, 1) + ' °C') + '</table>';
+    if (!stale && simRes.fields && s.sim_ov !== 'none') {
+      h += `<div id="simLegend" style="background:linear-gradient(90deg,${SIMCOL.map((c, i) => `rgb(${c}) ${i * 25}%`).join(',')})"></div><div id="simLegT"><span>0</span><span>${s.sim_ov === 'loss' ? fmt(simMax('loss') * 1e3, 1) + ' ' + t('мВт/мм²') : fmt(simMax('temp'), 1) + ' °C'}</span></div>`;
+    }
+    h += `<h4>${t('Соединения')}</h4><div class="sc"><table><tr><th>${t('Пара')}</th><th>${t('Вт')}</th><th>${t('мВ')}</th><th>${t('мОм')}</th><th>ΔT</th></tr>` +
+      r.pairs.map(p => `<tr><td>${p.name}</td><td>${fmt(p.P, 3)}</td><td>${fmt(p.dV * 1000, 1)}</td><td>${fmt(p.dV / r.I * 1000, 2)}</td><td${p.T > 30 ? ' class="hot"' : ''}>${fmt(p.T, 1)}</td></tr>`).join('') + '</table></div>';
+  }
+  if (simCmp) {
+    const c = simCmp, mats = SIMMATS;
+    let best = 1e9; mats.forEach(m => c.vals.forEach(v => { const x = c.cells[m + '|' + v]; if (x) best = Math.min(best, x.Pplate + x.Pweld); }));
+    h += `<h4>${c.kind === 't' ? t('Сравнение: материал × толщина, мм') : t('Сравнение: материал × ширина, мм')}</h4>`;
+    h += `<div style="color:var(--dim);font-size:12px">${t`${fmt(c.I, 0)} А, потери в ленте + сварке, Вт / нагрев ленты, °C. Зелёным — минимум.`}</div>`;
+    h += '<div class="sc"><table><tr><th></th>' + c.vals.map(v => `<th>${fmt(v, 2)}</th>`).join('') + '</tr>' + mats.map(m => '<tr><td>' + simName(m) + '</td>' + c.vals.map(v => {
+      const x = c.cells[m + '|' + v]; if (!x) return '<td>–</td>';
+      const P = x.Pplate + x.Pweld;
+      return `<td class="${P <= best * 1.0001 ? 'best' : ''}">${fmt(P, 1)} / <span${x.Tmax > 30 ? ' class="hot"' : ''}>${fmt(x.Tmax, 0)}</span></td>`;
+    }).join('') + '</tr>').join('') + '</table></div>';
+  }
+  box.innerHTML = h;
+}
+/* ---- наложение на 2D ---- */
+const SIMCOL = ['0,0,4', '87,16,110', '188,55,84', '249,142,9', '252,255,164'];
+function simMax(kind) {
+  if (!simRes) return 1;
+  if (simRes['max_' + kind] == null) {
+    let mx = 0;
+    for (const f of simRes.fields) {
+      const a = f[kind], n = a.length, v = [];
+      for (let i = 0; i < n; i += 7) if (f.mask[i]) v.push(a[i]);
+      v.sort((p, q) => p - q);
+      if (v.length) mx = Math.max(mx, v[Math.floor(v.length * 0.995)]);
+    }
+    simRes['max_' + kind] = mx || 1;
+  }
+  return simRes['max_' + kind];
+}
+function simImage(f, kind) {
+  const key = (f.bottom ? 'b' : 't') + kind;
+  if (simRes.img[key]) return simRes.img[key];
+  const cv2 = document.createElement('canvas'); cv2.width = f.nx; cv2.height = f.ny;
+  const g = cv2.getContext('2d'), im = g.createImageData(f.nx, f.ny), a = f[kind], mx = simMax(kind);
+  const pal = SIMCOL.map(c => c.split(',').map(Number));
+  for (let i = 0; i < a.length; i++) {
+    if (!f.mask[i]) continue;
+    const v = Math.pow(Math.min(1, Math.max(0, a[i] / mx)), kind === 'loss' ? 0.6 : 1) * 4, k = Math.min(3, Math.floor(v)), u = v - k;
+    for (let q = 0; q < 3; q++) im.data[i * 4 + q] = pal[k][q] + (pal[k + 1][q] - pal[k][q]) * u;
+    im.data[i * 4 + 3] = 235;
+  }
+  g.putImageData(im, 0, 0);
+  return simRes.img[key] = cv2;
+}
+function drawSimOverlay(c, X, Y, bottom) {
+  if (!simRes || !simRes.fields || s.sim_ov === 'none' || simRes.key !== simGeoKey()) return;
+  const f = simRes.fields.find(q => q.bottom === bottom); if (!f) return;
+  const img = simImage(f, s.sim_ov), ox = X(0), oy = Y(0), ax = X(1) - ox, ay = Y(1) - oy;
+  c.save(); c.transform(ax, 0, 0, ay, ox, oy); c.imageSmoothingEnabled = true;
+  c.drawImage(img, f.x0, f.y0, f.nx * f.h, f.ny * f.h);
+  c.restore();
+}
+$('simRun').onclick = () => simRun();
+$('simCmpT').onclick = () => simCompare('t');
+$('simCmpW').onclick = () => simCompare('w');
+$('simStop').onclick = () => { simStop(); simBegin(false); $('simProg').textContent = t('Остановлено.'); };
+simRender();
 
 /* ---------- корпус ---------- */
 let MF = null, MFp = null, caseRes = null, caseBusy = false, caseTool = 'view', pickHit = null, hoverHit = null, hoverKey = '', hoverAt = { x: -99, y: -99 };

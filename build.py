@@ -11,6 +11,7 @@ PARTS = {
     '/*I18N*/': ['i18n_en.js', 'i18n.js'],
     '/*LIBS*/': 'vendor/libs.js',
     '/*GEOM*/': 'geom.js',
+    '/*SIM*/': 'sim.js',
     '/*GL*/': 'gl.js',
     '/*CASE*/': 'case.js',
     '/*MANIFOLD*/': 'vendor/manifold.js',

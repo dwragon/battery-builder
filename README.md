@@ -29,6 +29,7 @@ Open `battery_builder.html` in a modern browser. Enable hardware acceleration fo
 - **Case:** rectangle, triangle or arbitrary outline.
 - **Case profile:** straight, Hailong with a slanted lid and taper towards the bottom, or frame style.
 - **CAD-style dimensions:** side length and angle, horizontal, vertical, parallel, perpendicular, angle between sides.
+- **Load test and heating:** strip / bus loss, weld loss, voltage drop and temperature rise at a given current, with a loss / heating overlay and comparison of copper, nickel, nickel-plated steel, stainless and their copper stacks across thickness and width.
 - **Cells:** presets 18650, 21700, 26650, 32700, 4680 or a custom size.
 - **Layout:** honeycomb, grid, or ready-made modular holders of your own size.
 - **S/P:** simple placement, smart placement (maximum parallel and series contacts) or manual.
@@ -134,6 +135,18 @@ In the "Case" view the **"BMS"** tool places the B−, C− and balance connecto
 
 The wires run as a ribbon: from the connector two trunks go round the pack along its outline in opposite directions, and at each tap the wire leaves the trunk at 90° towards the contact (a tap takes the nearer side along the outline). Wire length = path along the trunk + branch + height change + the "Balance wire slack" (25 mm by default). The longest wire and the total are shown in the warnings, per-wire lengths in the PDF ("Connection order…").
 
+### Load test and heating
+
+The "Load test and heating" panel simulates the strip / copper buses under current, in the spirit of dedicated bus-bar analysis tools.
+
+- **Run test** — current (50 A by default) is injected at B+ and taken out at B−. Each bus island is meshed with a square grid (1 mm by default); every cell is a "weld + internal resistance + weld" branch between its top and bottom bus. Result: strip loss, weld loss, cell self-heating (I²R), voltage drop, pack resistance, spread of the cell currents, and a **Junctions** table (watts, mV, mΩ and peak temperature rise per group pair).
+- **Overlay** — "losses (density)" or "heating" is painted over the buses in the 2D view (with a legend); the overlay disappears when the layout changes.
+- **Materials** — copper, nickel, nickel-plated steel, stainless steel and the stacks nickel + copper, stainless + copper, nickel-plated steel + copper (base layer thickness + copper layer thickness). Typical handbook resistivities and conductivities are used.
+- **Compare** — "materials × thickness" and "materials × width" tables (up to 8 values each, space-separated); the minimum loss is highlighted green, hot cells (rise above 30 °C) are orange. Runs go in parallel Web Workers at a coarser mesh (≥ 1.2 mm).
+- Terminals: ideal pads on the outer plates of the first and last groups (at the BMS pads if "Contacts to BMS" is on).
+
+Model assumptions: steady state, all cells at the same state of charge (EMFs cancel), no radiation, no cell heating unless you set "Cells warmer than air", convection on both faces. The results are for comparing options, not for certification — check the weld resistance and cell resistance against your own measurements.
+
 ## If something does not work
 
 The right panel has the **"Log and report a bug"** button. It shows the environment (browser, hardware, WebGL, cores, localStorage) and an action log with timings.
@@ -179,6 +192,7 @@ node test2.js              # smart placement and constraints
 node tools/test_case.js    # case: profiles, cutouts, standoffs, splitting for the bed
 node tools/check_contacts.js   # parallel contacts of smart placement (before/after)
 node tools/check_parpen.js     # correctness of the incremental density score
+node -r ./tools/preload.js tools/check_sim.js    # load-test solver: analytic resistor, material ordering
 node -r ./tools/preload.js tools/check_algo.js   # layout regressions: group hang, lattice accuracy, factory layout
 node tools/ui_test.js      # page in headless Chrome: clicks in 3D, screenshots in tools/shots
 ```
@@ -188,6 +202,7 @@ node tools/ui_test.js      # page in headless Chrome: clicks in 3D, screenshots 
 | File | Contents |
 |---|---|
 | `geom.js` | layout, groups, optimizer, constraints, holder grid, STL |
+| `sim.js` | load test and heating of the strip / buses (Web Worker solver) |
 | `case.js` | case: profile, shell, split, cutouts, ears, BMS standoffs, STEP |
 | `app.js` | interface, 2D and 3D views, clicks on the case, PDF, files |
 | `gl.js` | WebGL 3D |
